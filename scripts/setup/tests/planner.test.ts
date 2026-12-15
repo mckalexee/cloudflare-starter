@@ -112,9 +112,7 @@ describe("the order of a run", () => {
       for (const scenario of Object.values(SCENARIOS)) {
         const { actions } = walk(scenario, world);
         const tasks = actions.flatMap((action) =>
-          action.kind === "task" && action.id !== "mcp-client" && action.id !== "renovate"
-            ? [action]
-            : [],
+          action.kind === "task" && action.id !== "mcp-client" ? [action] : [],
         );
         tasks.forEach((current, index) => {
           // Every later task in the block was counted, and at most one more was announced.
@@ -316,11 +314,6 @@ const BREAKERS: Breaker[] = [
     name: "a failed MCP sign-in",
     applies: (ctx) => hasMcp(ctx.answers),
     reopen: (ctx) => (ctx.local.answers["mcp-client"] = "failed"),
-  },
-  {
-    name: "no Renovate answer",
-    applies: always,
-    reopen: (ctx) => delete ctx.local.answers.renovate,
   },
 ];
 

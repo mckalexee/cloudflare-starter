@@ -18,7 +18,14 @@ import {
   workersSubdomain,
   zoneFor,
 } from "./derive.ts";
-import type { AnswerKey, Answers, Context, QuestionKey, TreeFacts } from "./types.ts";
+import type {
+  AnswerKey,
+  Answers,
+  Context,
+  QuestionKey,
+  TaskAnswerKey,
+  TreeFacts,
+} from "./types.ts";
 
 /** One choice that the person can pick. */
 export type Option = { value: string; label: string };
@@ -672,9 +679,8 @@ export function question(key: QuestionKey): QuestionSpec {
 }
 
 /** The values that each answer to a person task accepts. */
-export const TASK_ANSWERS: Record<"mcp-client" | "renovate", string[]> = {
+export const TASK_ANSWERS: Record<TaskAnswerKey, string[]> = {
   "mcp-client": ["done", "not-now", "failed"],
-  renovate: ["done", "not-now"],
 };
 
 /** The result of checking an answer before the script records it. */
@@ -700,7 +706,7 @@ export function precheckAnswer(
   if (settled !== undefined) {
     return { ok: false, reason: settled };
   }
-  if (key === "mcp-client" || key === "renovate") {
+  if (key === "mcp-client") {
     const values = TASK_ANSWERS[key];
     return values.includes(raw)
       ? { ok: true, spec: undefined, value: raw }
@@ -708,7 +714,7 @@ export function precheckAnswer(
   }
   const spec = QUESTIONS.find((candidate) => candidate.key === key);
   if (spec === undefined) {
-    const keys = [...QUESTIONS.map((candidate) => candidate.key), "mcp-client", "renovate"];
+    const keys = [...QUESTIONS.map((candidate) => candidate.key), "mcp-client"];
     return {
       ok: false,
       reason: `There's no question named ${key}. The keys are: ${keys.join(", ")}.`,
@@ -732,7 +738,7 @@ export function checkAnswer(key: string, raw: string, ctx: Context): AnswerCheck
   }
   const { spec } = pre;
   if (spec === undefined) {
-    if (key === "mcp-client" && !hasMcp(ctx.answers)) {
+    if (!hasMcp(ctx.answers)) {
       return {
         ok: false,
         reason: "The project has no MCP endpoint, so there's no client to connect.",
@@ -740,7 +746,7 @@ export function checkAnswer(key: string, raw: string, ctx: Context): AnswerCheck
     }
     return {
       ok: true,
-      key: key === "mcp-client" ? "mcp-client" : "renovate",
+      key: "mcp-client",
       value: raw,
       store: "local",
     };

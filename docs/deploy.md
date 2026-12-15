@@ -288,9 +288,10 @@ to `localhost`.
 
 ## Renovate
 
-`renovate.json5` configures the Renovate GitHub app, and its comments explain each rule. Install
-the app from <https://github.com/apps/renovate> on the repository. It's free for public and
-private repositories.
+`renovate.json5` configures the Renovate GitHub app, and its comments explain each rule. Setup
+doesn't install the app, because the project works without it. Once the app is built, install it
+from <https://github.com/apps/renovate> on the repository, unless your installation covers every
+repository of the account already. It's free for public and private repositories.
 
 Renovate's three-day wait exists because of pnpm's own minimum release age. pnpm 12 sets
 `minimumReleaseAge` to 1440 minutes (one day) by default, in a non-strict mode that falls back to

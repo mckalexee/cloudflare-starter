@@ -2,10 +2,10 @@
 // so every action has the same shape: a first line that names the kind of action and its key,
 // the body, and a last line that starts with "Next:" and says what the agent does after it.
 import { devPort, hasD1, hasMcp, host, signIn } from "./derive.ts";
-import { question } from "./questions.ts";
+import { question, TASK_ANSWERS } from "./questions.ts";
 import { STEPS } from "./steps.ts";
 import { task } from "./tasks.ts";
-import type { Action, Context, StepId } from "./types.ts";
+import type { Action, Context, StepId, TaskAnswerKey } from "./types.ts";
 
 /** The command that runs the next action. */
 export const RUN = "node scripts/setup.ts";
@@ -81,9 +81,8 @@ export function renderTask(ctx: Context, action: Extract<Action, { kind: "task" 
   if (spec.answerKey === undefined) {
     lines.push(`Next: wait until the person says it's done, then run \`${RUN}\` again.`);
   } else {
-    const values = spec.answerKey === "mcp-client" ? "done|not-now|failed" : "done|not-now";
     lines.push(
-      `Next: record the person's answer with \`${RUN} answer ${spec.answerKey} <${values}>\`, then run \`${RUN}\` again. Not now is an accepted answer, and only the person gives it. Never record an answer for this task on your own.`,
+      `Next: record the person's answer with \`${RUN} answer ${spec.answerKey} <${TASK_ANSWERS[spec.answerKey].join("|")}>\`, then run \`${RUN}\` again. Not now is an accepted answer, and only the person gives it. Never record an answer for this task on your own.`,
     );
   }
   return lines;
@@ -132,9 +131,7 @@ export function renderWait(ctx: Context, action: Extract<Action, { kind: "wait" 
 
 // The tasks that the person answered with "not now", with the instruction for later.
 function openTasks(ctx: Context): string[] {
-  const keys: ("mcp-client" | "renovate")[] = hasMcp(ctx.answers)
-    ? ["mcp-client", "renovate"]
-    : ["renovate"];
+  const keys: TaskAnswerKey[] = hasMcp(ctx.answers) ? ["mcp-client"] : [];
   return keys
     .filter((key) => ctx.local.answers[key] !== "done")
     .map(
@@ -200,8 +197,14 @@ export function renderDone(ctx: Context, action: Extract<Action, { kind: "done" 
       `- MCP client: ${ctx.local.answers["mcp-client"] === "done" ? "connected" : "not now"}`,
     );
   }
-  lines.push(`- Renovate: ${ctx.local.answers.renovate === "done" ? "installed" : "not now"}`);
   lines.push(`- License: ${ctx.answers.license ?? "mit-0"}`);
+  // Renovate is a suggestion for later and never a task, because a project works without it and
+  // an installation on the whole GitHub account covers a new repository already.
+  lines.push(
+    "",
+    "For later, once the app is built:",
+    "- Renovate keeps the dependencies up to date from renovate.json5. If the Renovate GitHub app doesn't cover this repository already, install it from https://github.com/apps/renovate. docs/deploy.md has the detail.",
+  );
   lines.push(
     "",
     `Next: run \`${RUN} finish\` to remove the setup files. Building what the brief names comes after that.`,

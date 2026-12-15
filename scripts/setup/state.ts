@@ -1,6 +1,6 @@
 // Reads and writes the two state files. `setup.json` holds the answers and the IDs of the
 // resources that setup created, and is committed, so a new clone resumes with them. `setup.local.json`, which Git ignores, holds what mustn't be committed:
-// who may sign in, the two last tasks' answers, hashes of uploaded secrets, and caches that the
+// who may sign in, the last task's answer, hashes of uploaded secrets, and caches that the
 // script would otherwise recompute. Everything else is read back from the repository and the
 // accounts on every run.
 import { chmodSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -32,7 +32,6 @@ const ANSWER_ORDER: AnswerKey[] = [
   "access-otp",
   "existing-resources",
   "mcp-client",
-  "renovate",
 ];
 
 function isRecord(value: unknown): value is Record<string, unknown> {

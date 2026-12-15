@@ -76,7 +76,7 @@ describe("questions are asked only when relevant", () => {
 
   test("a clone without setup.local.json asks again only for who may sign in", () => {
     const ctx = walk(SCENARIOS["both access private"] ?? {}, WORLDS[0]).ctx;
-    for (const key of ["who-may-sign-in", "mcp-client", "renovate"] as const) {
+    for (const key of ["who-may-sign-in", "mcp-client"] as const) {
       delete ctx.answers[key];
     }
     ctx.local = { answers: {}, secretHashes: ctx.local.secretHashes, summaryShown: true };
@@ -296,7 +296,6 @@ describe("answer", () => {
     for (const [key, value] of [
       ["who-may-sign-in", "ada@example.com"],
       ["mcp-client", "not-now"],
-      ["renovate", "done"],
     ] as const) {
       const result = checkAnswer(key, value, ctx);
       assert.ok(result.ok && result.store === "local", key);

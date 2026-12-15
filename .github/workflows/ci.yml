@@ -152,7 +152,6 @@ jobs:
             # loop adopts them.
             [existing-resources]="earlier-attempt"
             [mcp-client]="not-now"
-            [renovate]="not-now"
           )
           for pair in $ANSWERS; do
             answer[${pair%%=*}]=${pair#*=}

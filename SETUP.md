@@ -251,7 +251,7 @@ what comes next and whose last line starts with `Next:`.
 | Block                      | What you do                                                                                                                                                                                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `QUESTION: <key>`          | The block says who answers. If it's you, decide from the interview. If it's the person and they already said it, use that. Otherwise ask them. Record the answer with `node scripts/setup.ts answer <key> <value>`, quoting a value that has spaces, and run the script again. |
-| `TASK: <id>`               | Relay the instruction and the link. Wait until the person says it's done, and run the script again. For `mcp-client`, record the person's `done`, `not-now`, or `failed` with `answer`. For `renovate`, record their `done` or `not-now`. Never answer a task for them.        |
+| `TASK: <id>`               | Relay the instruction and the link. Wait until the person says it's done, and run the script again. For `mcp-client`, record the person's `done`, `not-now`, or `failed` with `answer`. Never answer a task for them.                                                          |
 | `WAIT: <id>`               | Run the script again in about a minute. It's waiting on a GitHub Actions run, whose URL it prints. If the same run is still waiting after 30 minutes, report its URL to the person.                                                                                            |
 | `DONE`                     | Relay the report, then run `node scripts/setup.ts finish`.                                                                                                                                                                                                                     |
 | `REFUSED: <command>`       | Read the reason, fix it, and run the command again.                                                                                                                                                                                                                            |
@@ -267,7 +267,7 @@ install, the person's block, the summary, and then the script's own work. The pe
 the logins, the questions that read the accounts, and the tasks, back to back while the person is
 at the keyboard. Each task says how many tasks are left in the block. A task that's already done
 never appears, so when the person is signed in already, no login task shows up. Only
-`mcp-client` and `renovate` come after the deploy, at the very end. Every other task, the API
+`mcp-client` comes after the deploy, at the very end. Every other task, the API
 token included, is in the person's block. These are all the person tasks:
 
 | Task                        | When it applies                                                                  |
@@ -281,7 +281,6 @@ token included, is in the person's block. These are all the person tasks:
 | `cloudflare-api-token`      | Always.                                                                          |
 | `new-name`                  | The person said that resources with the project's name belong to something else. |
 | `mcp-client`                | The project keeps the MCP endpoint. Last, and `not-now` is an accepted answer.   |
-| `renovate`                  | Always. Last, and `not-now` is an accepted answer.                               |
 
 When the person says that MCP sign-in failed, record `answer mcp-client failed`. The next run names
 the next check.
@@ -339,7 +338,8 @@ the state back. Fix the cause, run `node scripts/setup.ts` until it prints `DONE
 Lead with what's still open: each task that the person answered with `not-now`, with the
 instruction that the `DONE` report gives for it. Then relay the rest of the `DONE` report: the
 repository, the parts and sign-in mode, the hostname and the MCP URL, the deploy run, and the live
-checks.
+checks. End with the report's suggestions for later, such as Renovate. They're for after the app is
+built, so don't ask the person about them, and don't wait for them.
 
 ## Build what the person asked for
 

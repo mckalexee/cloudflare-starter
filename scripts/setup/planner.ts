@@ -245,7 +245,6 @@ const ITEMS: Item[] = [
     satisfied: (ctx) => ctx.facts.live !== null && ctx.facts.live.every((check) => check.ok),
   }),
   taskItem("mcp-client"),
-  taskItem("renovate"),
 ];
 
 // Every question and task must have a place in the run, or the planner could never ask for it.

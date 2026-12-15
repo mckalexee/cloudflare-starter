@@ -27,8 +27,8 @@ export type QuestionKey =
   | "access-otp"
   | "existing-resources";
 
-/** The keys of the two last person tasks, whose result is the person's answer. */
-export type TaskAnswerKey = "mcp-client" | "renovate";
+/** The key of the last person task, whose result is the person's answer. */
+export type TaskAnswerKey = "mcp-client";
 
 /** Every key that `node scripts/setup.ts answer` accepts. */
 export type AnswerKey = QuestionKey | TaskAnswerKey;
@@ -222,7 +222,6 @@ export type TaskId =
   | "github-oauth-app-previews"
   | "cloudflare-api-token"
   | "mcp-client"
-  | "renovate"
   | "new-name";
 
 /** The work steps, local and remote, in the order the planner runs them. */

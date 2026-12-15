@@ -41,7 +41,6 @@ export const SHARED_ANSWERS: Scenario = {
   "workers-subdomain": "acme",
   "access-otp": "yes",
   "mcp-client": "not-now",
-  renovate: "not-now",
 };
 
 /** The 11 scenarios of the CI setup matrix. Two of them keep the D1 database. */
@@ -109,7 +108,7 @@ function worldOf(ctx: Context): WorldOptions {
   return WORLDS.get(ctx) ?? {};
 }
 
-const LOCAL_KEYS = new Set(["who-may-sign-in", "mcp-client", "renovate"]);
+const LOCAL_KEYS = new Set(["who-may-sign-in", "mcp-client"]);
 
 /** Records an answer the way `answer` does, with the tree changes that a new answer causes. */
 export function recordAnswer(ctx: Context, key: AnswerKey, value: string): void {
@@ -194,7 +193,6 @@ export function doTask(ctx: Context, id: string, scenario: Scenario): void {
       repo.secretSources.apiToken = hash("token");
       break;
     case "mcp-client":
-    case "renovate":
       recordAnswer(ctx, id, scenario[id] ?? "not-now");
       break;
     default:

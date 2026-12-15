@@ -118,7 +118,7 @@ function finishedProject(): { root: string; fixture: string; home: string } {
   write(
     root,
     "setup.local.json",
-    `${JSON.stringify({ answers: { renovate: "not-now" }, secretHashes: {}, installedFor: manifestHash(root), verifiedFingerprint: treeFingerprint(root), summaryShown: true, fixtureSkipped: "github-secrets" }, null, 2)}\n`,
+    `${JSON.stringify({ answers: {}, secretHashes: {}, installedFor: manifestHash(root), verifiedFingerprint: treeFingerprint(root), summaryShown: true, fixtureSkipped: "github-secrets" }, null, 2)}\n`,
   );
   const fixture = path.join(base, "fixture.json");
   writeFileSync(fixture, JSON.stringify(FIXTURE));
@@ -274,7 +274,7 @@ describe("the finish flow", () => {
     git(root, "push", "--quiet", "origin", "HEAD:main");
     const copy = withHome(home, () => finishCopyDir({ owner: "example", name: "acme-tools" }));
     write(copy, "state/setup.json", '{"answers":{"parts":"web","hostname":"workers.dev"}}\n');
-    write(copy, "state/setup.local.json", '{"answers":{"renovate":"not-now"},"secretHashes":{}}\n');
+    write(copy, "state/setup.local.json", '{"answers":{},"secretHashes":{}}\n');
     recorder = fake([failedRun]);
     let code: number;
     try {

@@ -1,7 +1,7 @@
 // The tasks that only the person can do, with the text that the agent relays. Each task says when
 // it applies, how the script sees that it's done, and one instruction with a link. Most tasks come
-// in one block before the script's own work. Connecting an MCP client and installing Renovate
-// come last, and the person's answer, which can be "not now", closes them.
+// in one block before the script's own work. Connecting an MCP client comes last, and the
+// person's answer, which can be "not now", closes it.
 import {
   accessUsed,
   accountId,
@@ -15,7 +15,7 @@ import {
   workersSubdomain,
   zoneFor,
 } from "./derive.ts";
-import type { Context, TaskId } from "./types.ts";
+import type { Context, TaskAnswerKey, TaskId } from "./types.ts";
 
 /** Everything the script knows about one person task. */
 export type TaskSpec = {
@@ -28,8 +28,8 @@ export type TaskSpec = {
   instruction: (ctx: Context) => string[];
   link: (ctx: Context) => string;
   detection: (ctx: Context) => string;
-  /** For the last two tasks: the answer key that records the person's result. */
-  answerKey?: "mcp-client" | "renovate";
+  /** For the last task: the answer key that records the person's result. */
+  answerKey?: TaskAnswerKey;
 };
 
 const CF_SCOPES = "account:read user:read access:read access:write offline";
@@ -254,22 +254,6 @@ export const TASKS: TaskSpec[] = [
       `https://github.com/${ctx.repo.origin.owner}/${ctx.repo.origin.name}#connect-an-mcp-client`,
     detection: () => "The person's answer. Not now is an accepted answer.",
     answerKey: "mcp-client",
-  },
-  {
-    id: "renovate",
-    block: "last",
-    title: "Install Renovate.",
-    applies: () => true,
-    done: (ctx) => {
-      const answer = ctx.local.answers.renovate;
-      return answer === "done" || answer === "not-now";
-    },
-    instruction: (ctx) => [
-      `Install the Renovate GitHub app and grant it access to ${ctx.repo.origin.owner}/${ctx.repo.origin.name}. Renovate reads renovate.json5 and opens its first update pull requests on its weekly schedule.`,
-    ],
-    link: () => "https://github.com/apps/renovate",
-    detection: () => "The person's answer. Not now is an accepted answer.",
-    answerKey: "renovate",
   },
 ];
 

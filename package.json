@@ -30,7 +30,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "agents": "0.33.0",
     "hono": "4.13.16",
-    "isbot": "5.2.2",
+    "isbot": "5.2.6",
     "jose": "6.2.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",

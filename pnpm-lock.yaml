@@ -179,8 +179,8 @@ importers:
         specifier: 4.13.16
         version: 4.13.16
       isbot:
-        specifier: 5.2.2
-        version: 5.2.2
+        specifier: 5.2.6
+        version: 5.2.6
       jose:
         specifier: 6.2.15
         version: 6.2.15
@@ -1894,8 +1894,8 @@ packages:
   is-node-process@1.2.0:
     resolution: {integrity: sha512-Vg4o6/fqPxIjtxgUH5QLJhwZ7gW5diGCVlXpuUfELC62CuxM1iHcRe51f2W1FDy04Ai4KJkagKjx3XaqyfRKXw==}
 
-  isbot@5.2.2:
-    resolution: {integrity: sha512-iQcBXcd+Rv/pkubRyGh2utW2j1oPG5hZY6TUhVPpqK4G+o3IbxpJNx04hgksjc/N7GK5pEorUxDeg31cFgEk/w==}
+  isbot@5.2.6:
+    resolution: {integrity: sha512-o2QvNgpEkbUBUiFaQ0rJyFV4ZArNNFalAFqbK0fKMLAs4icBnDYZQGpwF1jg4IkwlTE6DVcFSJBg9SnXS4fNWw==}
     engines: {node: '>=18'}
 
   isexe@2.0.0:
@@ -3319,7 +3319,7 @@ snapshots:
       dedent: 1.7.2
       es-module-lexer: 2.3.2
       exit-hook: 5.1.0
-      isbot: 5.2.2
+      isbot: 5.2.6
       jsesc: 3.1.0
       lodash: 4.18.1
       p-map: 7.1.1
@@ -3765,7 +3765,7 @@ snapshots:
 
   is-node-process@1.2.0: {}
 
-  isbot@5.2.2: {}
+  isbot@5.2.6: {}
 
   isexe@2.0.0: {}
 

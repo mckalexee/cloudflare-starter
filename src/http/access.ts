@@ -8,7 +8,7 @@
 // Cloudflare Access sign-in for MCP, in `src/auth/access.ts`, resolves its callers here.
 // @starter:end
 // @starter:web
-import { createMiddleware } from "hono/factory";
+import { defineMiddleware } from "hono/handler";
 // @starter:end
 import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
@@ -193,7 +193,7 @@ export async function resolveIdentity(
  * every request passes and `identity` may be `null`.
  */
 export function requireIdentity() {
-  return createMiddleware<AccessEnv>(async (c, next) => {
+  return defineMiddleware<AccessEnv>(async (c, next) => {
     const required = identityRequired(c.env);
     const identity = await resolveIdentity(c.req.raw, c.env, c.executionCtx);
     if (identity === null && required) {

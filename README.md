@@ -58,7 +58,7 @@ with a migrated local database.
 **Tooling.** Hono serves `/healthz` and maps errors to responses. Tests run in workerd, the same
 runtime as production, with no network access. GitHub Actions run CI on every pull request, deploy
 a Worker Preview per pull request, and deploy to production on every push to `main`. Renovate
-groups and pins dependency updates.
+pins dependencies and merges the weekly minor and patch updates once CI passes.
 
 ## Stack
 

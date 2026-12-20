@@ -27,8 +27,8 @@
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.4.2",
-    "@modelcontextprotocol/server": "2.4.0",
-    "agents": "0.33.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "agents": "0.37.1",
     "hono": "4.13.27",
     "isbot": "5.2.6",
     "jose": "6.3.1",

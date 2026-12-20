@@ -29,7 +29,7 @@
     "@cloudflare/workers-oauth-provider": "1.4.2",
     "@modelcontextprotocol/server": "2.5.0",
     "agents": "0.37.1",
-    "hono": "4.13.27",
+    "hono": "5.0.3",
     "isbot": "5.2.6",
     "jose": "6.3.1",
     "react": "19.3.1",

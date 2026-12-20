@@ -15,7 +15,9 @@
   // unless pnpm-workspace.yaml excludes it. Waiting three days keeps update pull requests clear of
   // that check.
   minimumReleaseAge: "3 days",
-  prConcurrentLimit: 5,
+  // No limit on open pull requests. The pull requests that wait for a person stay open for a long
+  // time, so a limit fills up with them and then holds back the combined pull request.
+  prConcurrentLimit: 0,
   lockFileMaintenance: {
     enabled: true,
     schedule: ["* * * * 1"],

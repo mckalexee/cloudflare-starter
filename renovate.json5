@@ -1,8 +1,7 @@
 // Renovate configuration. Once a week, Renovate opens one pull request with every minor and patch
-// update and merges it on its own once CI passes. Major updates, 0.x minor updates, and the MCP
-// packages each get a pull request that a person merges. Renovate pins exact versions. Blocks
-// between `@starter:mcp` or `@starter:web` and `@starter:end` belong to one half, so a project
-// that drops that half can delete them.
+// update and merges it on its own once CI passes. Every other update gets a pull request that a
+// person merges. Renovate pins exact versions. Blocks between `@starter:mcp` or `@starter:web` and
+// `@starter:end` belong to one half, so a project that drops that half can delete them.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // The recommended preset also turns on the github-actions manager, which moves the action major

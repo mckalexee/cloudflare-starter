@@ -1,12 +1,16 @@
 // Tests for the questions: each one is asked only when it applies, and `answer` refuses invalid
 // values, irrelevant questions, and changes to answers that a step already used.
 import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { describe, test } from "node:test";
 // `describe()` and `test()` from `node:test` return promises that the test runner awaits.
 /* oxlint-disable typescript/no-floating-promises */
 
 import { plan } from "../planner.ts";
 import { checkAnswer, question } from "../questions.ts";
+import { readLocal } from "../state.ts";
 import type { Context } from "../types.ts";
 import {
   freshContext,
@@ -76,13 +80,23 @@ describe("questions are asked only when relevant", () => {
 
   test("a clone without setup.local.json asks again only for who may sign in", () => {
     const ctx = walk(SCENARIOS["both access private"] ?? {}, WORLDS[0]).ctx;
-    for (const key of ["who-may-sign-in", "mcp-client"] as const) {
-      delete ctx.answers[key];
-    }
+    delete ctx.answers["who-may-sign-in"];
     ctx.local = { answers: {}, secretHashes: ctx.local.secretHashes, summaryShown: true };
     assert.deepEqual(plan(ctx), { kind: "question", key: "who-may-sign-in", problem: undefined });
     // The suggestion is the policy that the script reads back from the Access application.
     assert.equal(question("who-may-sign-in").suggest(ctx)?.value, "ada@example.com");
+  });
+
+  test("a setup.local.json with an answer that the script no longer asks for still loads", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "setup-state-test-"));
+    writeFileSync(
+      path.join(root, "setup.local.json"),
+      JSON.stringify({
+        answers: { "who-may-sign-in": "ada@example.com", "mcp-client": "not-now" },
+        secretHashes: {},
+      }),
+    );
+    assert.deepEqual(readLocal(root).answers, { "who-may-sign-in": "ada@example.com" });
   });
 });
 
@@ -181,7 +195,8 @@ describe("answer", () => {
     refused("allowed-github", "has space", ctx);
     refused("cloudflare-account", "acme", ctx);
     refused("database", "postgres", ctx);
-    refused("mcp-client", "maybe", ctx);
+    // The MCP client task is gone, so its key is unknown like any other.
+    assert.match(refused("mcp-client", "done", ctx), /no question named mcp-client/);
   });
 
   test("refuses questions that the answers so far make irrelevant", () => {
@@ -192,7 +207,6 @@ describe("answer", () => {
     const webOnly = answered(SCENARIOS["web public"] ?? {});
     refused("sign-in", "github", webOnly);
     refused("who-may-sign-in", "ada@example.com", webOnly);
-    refused("mcp-client", "done", webOnly);
     const fresh = freshContext();
     refused("sign-in", "github", fresh);
   });
@@ -291,15 +305,10 @@ describe("answer", () => {
     }
   });
 
-  test("keeps who may sign in and the last tasks out of setup.json", () => {
+  test("keeps who may sign in out of setup.json", () => {
     const ctx = answered(SCENARIOS["both access private"] ?? {});
-    for (const [key, value] of [
-      ["who-may-sign-in", "ada@example.com"],
-      ["mcp-client", "not-now"],
-    ] as const) {
-      const result = checkAnswer(key, value, ctx);
-      assert.ok(result.ok && result.store === "local", key);
-    }
+    const result = checkAnswer("who-may-sign-in", "ada@example.com", ctx);
+    assert.ok(result.ok && result.store === "local");
     const shared = checkAnswer("display-name", "Acme", ctx);
     assert.ok(shared.ok && shared.store === "shared");
   });
@@ -316,5 +325,67 @@ describe("answer", () => {
     assert.ok(description.ok && description.value === "Tracks requests.");
     const people = checkAnswer("who-may-sign-in", " Ada@Example.com , example.com ", ctx);
     assert.ok(people.ok && people.value === "ada@example.com,example.com");
+  });
+});
+
+/** A context partway through a run, with the zones and the Worker domains that the account has. */
+function withDomains(scenario: Scenario, zones: string[], domains: [string, string][]): Context {
+  const ctx = answered(scenario);
+  delete ctx.answers.hostname;
+  ctx.facts.zones = zones.map((name, index) => ({ id: `z${String(index)}`, name }));
+  ctx.facts.workerDomains = domains.map(([service, zoneName]) => ({
+    hostname: `${service}.${zoneName}`,
+    zoneName,
+    service,
+  }));
+  return ctx;
+}
+
+describe("the hostname suggestion", () => {
+  test("stays workers.dev when no other Worker has a custom domain", () => {
+    const ctx = withDomains(
+      SCENARIOS["mcp access"] ?? {},
+      ["example.com"],
+      [["acme-tools", "example.com"]],
+    );
+    const spec = question("hostname");
+    assert.equal(spec.suggest(ctx)?.value, "workers.dev");
+    assert.equal(spec.options(ctx)?.[0]?.value, "workers.dev");
+  });
+
+  test("follows the zone that most of the account's other Workers use", () => {
+    const ctx = withDomains(
+      SCENARIOS["mcp access"] ?? {},
+      ["example.com", "acme.dev"],
+      [
+        ["billing", "acme.dev"],
+        ["billing", "acme.dev"],
+        ["notes", "acme.dev"],
+        ["blog", "example.com"],
+      ],
+    );
+    const spec = question("hostname");
+    assert.deepEqual(spec.suggest(ctx), {
+      value: "acme-tools.acme.dev",
+      reason: "2 other Workers in the account serve custom domains on the zone acme.dev.",
+    });
+    assert.deepEqual(
+      spec.options(ctx)?.map((option) => option.value),
+      ["acme-tools.acme.dev", "workers.dev", "acme-tools.example.com"],
+    );
+    accepted("hostname", "acme-tools.acme.dev", ctx);
+  });
+
+  test("prefers the same zone when the project needs a custom domain", () => {
+    const ctx = withDomains(
+      SCENARIOS["both bearer private"] ?? {},
+      ["example.com", "acme.dev"],
+      [["notes", "acme.dev"]],
+    );
+    assert.deepEqual(question("hostname").suggest(ctx), {
+      value: "acme-tools.acme.dev",
+      reason:
+        "This combination needs a custom domain, and 1 other Worker in the account serves a custom domain on the zone acme.dev.",
+    });
   });
 });

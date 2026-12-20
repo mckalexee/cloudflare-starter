@@ -7,7 +7,6 @@ import { describe, test } from "node:test";
 
 import { accessUsed, hasD1, hasMcp, signIn } from "../derive.ts";
 import { openChecks, plan } from "../planner.ts";
-import { TASKS } from "../tasks.ts";
 import type { Context } from "../types.ts";
 import { SCENARIOS, SHARED_ANSWERS, walk, type WorldOptions } from "./world.ts";
 
@@ -77,9 +76,6 @@ describe("the order of a run", () => {
         const firstRemote = actions.findIndex((action) => action.kind === "step" && action.remote);
         assert.equal(firstStep, stepAt("agents-block"));
         assert.ok(installed < summary && summary < firstRemote);
-        const firstBlock = new Set(
-          TASKS.filter((spec) => spec.block === "first").map((spec) => spec.id),
-        );
         actions.forEach((action, index) => {
           if (action.kind === "question" && NO_ACCOUNT_QUESTIONS.has(action.key)) {
             assert.ok(index < firstStep, `${action.key} comes before the local steps`);
@@ -89,7 +85,7 @@ describe("the order of a run", () => {
               `${action.key} is in the person's block`,
             );
           }
-          if (action.kind === "task" && firstBlock.has(action.id)) {
+          if (action.kind === "task") {
             assert.ok(
               index > installed && index < summary,
               `${action.id} is in the person's block`,
@@ -97,10 +93,6 @@ describe("the order of a run", () => {
           }
           if (action.kind === "step" && index > installed && index < summary) {
             assert.fail(`the step ${action.id} interrupts the person's block`);
-          }
-          if (action.kind === "task" && !firstBlock.has(action.id)) {
-            const deployed = actions.findIndex((candidate) => candidate.kind === "wait");
-            assert.ok(index > deployed, `${action.id} comes after the deploy`);
           }
         });
       });
@@ -111,9 +103,7 @@ describe("the order of a run", () => {
     test(`the task count is right at every point, in ${worldName}`, () => {
       for (const scenario of Object.values(SCENARIOS)) {
         const { actions } = walk(scenario, world);
-        const tasks = actions.flatMap((action) =>
-          action.kind === "task" && action.id !== "mcp-client" ? [action] : [],
-        );
+        const tasks = actions.flatMap((action) => (action.kind === "task" ? [action] : []));
         tasks.forEach((current, index) => {
           // Every later task in the block was counted, and at most one more was announced.
           const later = new Set(tasks.slice(index).map((candidate) => candidate.id)).size;
@@ -304,16 +294,6 @@ const BREAKERS: Breaker[] = [
     name: "a failed live check",
     applies: always,
     reopen: (ctx) => (ctx.facts.live = [{ name: "healthz", ok: false, detail: "302 to Access" }]),
-  },
-  {
-    name: "no MCP client answer",
-    applies: (ctx) => hasMcp(ctx.answers),
-    reopen: (ctx) => delete ctx.local.answers["mcp-client"],
-  },
-  {
-    name: "a failed MCP sign-in",
-    applies: (ctx) => hasMcp(ctx.answers),
-    reopen: (ctx) => (ctx.local.answers["mcp-client"] = "failed"),
   },
 ];
 

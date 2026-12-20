@@ -23,6 +23,15 @@ It serves a server-rendered web app, which Cloudflare Access can make private.
 
 To create a new project from this template, give a coding agent this prompt with your idea, and it follows the runbook in [SETUP.md](SETUP.md): "Set up a new project from the template at https://github.com/mckalexee/cloudflare-starter and follow its SETUP.md. I want to build: <what you want>."
 
+<!-- @starter:template -->
+
+> [!NOTE]
+> This is the template before setup, so sign-in isn't chosen yet. The GitHub sign-in that this
+> README describes is only the example that the template ships with. During setup, the agent asks
+> you how people sign in.
+
+<!-- @starter:end -->
+
 ## What you get
 
 <!-- @starter:mcp -->

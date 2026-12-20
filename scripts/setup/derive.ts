@@ -240,10 +240,15 @@ export function apiTokenPermissions(answers: Answers): { key: string; type: stri
   ];
 }
 
+/** The name of the API token that GitHub Actions deploys with. */
+export function apiTokenName(ctx: Context): string {
+  return `${ctx.repo.origin.name} GitHub Actions`;
+}
+
 /** The dashboard link that opens the account API token form with the permissions filled in. */
 export function apiTokenLink(ctx: Context): string {
   const permissions = encodeURIComponent(JSON.stringify(apiTokenPermissions(ctx.answers)));
-  const name = encodeURIComponent(`${ctx.repo.origin.name} GitHub Actions`);
+  const name = encodeURIComponent(apiTokenName(ctx));
   return `https://dash.cloudflare.com/?to=/:account/api-tokens&permissionGroupKeys=${permissions}&name=${name}`;
 }
 

@@ -23,6 +23,15 @@ The web app is React Router 8 behind Hono, and Cloudflare Access can make it pri
 
 <!-- @starter:end -->
 
+<!-- @starter:template -->
+
+> [!NOTE]
+> This is the template before setup, so sign-in isn't chosen yet. The GitHub sign-in that these
+> files describe is only the example that the template ships with. `SETUP.md` asks the person how
+> people sign in.
+
+<!-- @starter:end -->
+
 ## How to work
 
 Make a change that one sentence describes fully right away, and run `pnpm verify`. Take anything

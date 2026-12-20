@@ -3,7 +3,7 @@
 This runbook is for a coding agent that starts in an empty folder with only a link to this
 template and the person's idea. You interview the person about what they want to build, create
 the project's repository, and run `node scripts/setup.ts` in a loop. The script hands you the
-tasks that need the person, does the rest itself, and checks the result. Setup is finished when
+tasks that it can't do itself, does the rest, and checks the result. Setup is finished when
 the last block that `node scripts/setup.ts finish` prints starts with `DONE`. Then you build the
 first things that the person asked for.
 
@@ -38,12 +38,14 @@ first things that the person asked for.
 - **The script says who answers.** Each `QUESTION` block that the script prints says whether the
   person or you answer it. Never answer for the person, and never ask the person a question
   that's yours.
-- **Person tasks one at a time.** Relay each task's instruction and link as the script prints
-  them, wait until the person says it's done, then run the script again. The script checks the
-  result itself.
-- **Secrets stay out of the conversation.** Never print a secret, and never ask the person to
-  paste one into the conversation. The person writes secrets into files that the script names,
-  and the script reads them from there.
+- **Do a task yourself when you can.** When a `TASK` block has a part headed
+  `You can do this task yourself:` and you have one of the tools that the part names, do the task
+  as it says, and run the script again without asking the person. Otherwise, relay the task's
+  instruction and link as the script prints them, wait until the person says it's done, then run
+  the script again. Relay one task at a time. The script checks the result itself.
+- **Secrets stay out of the conversation.** Never print a secret, never let a tool return one to
+  you, and never ask the person to paste one into the conversation. You or the person write each
+  secret into the file that the script names, and the script reads it from there.
 - **Don't work around the script.** Don't edit `setup.json`, `setup.local.json`, the
   `@starter:` marker comments, or the block at the top of `AGENTS.md`. Change an answer with
   `node scripts/setup.ts answer`. When the script stops with a failure, fix the cause it names,
@@ -85,6 +87,20 @@ must come from the person or from your defaults. A line that comes from neither 
 that you haven't asked yet. If the person says that they haven't decided something, record it as
 an open point. An open point is never a question that you didn't ask.
 
+### Look before you ask
+
+Before you ask how people sign in, who may sign in, or where the project runs, read what the
+person's Cloudflare account already has. Use any tool that can, such as Wrangler, the Cloudflare
+CLI (`cf`), or a Cloudflare connector. Read the other Workers and their custom domains, and the
+Access applications and their policies.
+
+If the person's other projects share a pattern, such as one zone or one Access group, lead the
+question with it as your recommendation, and say where it comes from, such as "Your three other
+Workers run on `example.com`." A pattern is a recommendation and never the person's answer, so
+still ask how people sign in. `who-may-sign-in` accepts only email addresses and email domains,
+so for an Access group, recommend the addresses and domains that the group admits. If no tool
+can read the account yet, ask without a pattern.
+
 ### What setup needs from the person
 
 Ask each of these unless the person already said it in their own words. Many of them come up
@@ -93,18 +109,25 @@ while you ask what the person is building.
 1. **What's it called?** The name that people see. Suggest one from the idea, and suggest the
    project name that follows from it, such as `acme-tools` for Acme Tools, in the same question.
    [Bootstrap](#bootstrap) step 2 has the rules for a project name.
-2. **Who uses it?** Only you, named people or a team, or anyone.
-3. **How do they use it?** From an AI assistant such as Claude, in a browser, or both.
-4. **If from an assistant, how do people sign in?** Never choose for the person, and never
-   assume GitHub, even when the other answers point one way. Offer these three ways, and
-   recommend the first unless one of the notes applies:
+2. **Who is it for?** The answer guides how people sign in, who may sign in, and who can open
+   each page. Offer these three:
+   - **Personal.** Only the person uses it.
+   - **Named people.** People or a team that the person names.
+   - **Public.** Anyone may sign in.
+3. **How do they use it?** From an AI assistant such as Claude, in a browser, or both. MCP is a
+   standard, and any MCP client can connect to the project, so never ask which clients,
+   assistants, or agents will connect.
+4. **If from an assistant, how do people sign in?** Ask it directly. Never choose for the person,
+   never assume GitHub, even when the other answers point one way, and never derive the answer
+   from a list of clients. Offer these three ways, and recommend the first unless one of the
+   notes applies:
    - **With their email address, through Cloudflare Access.** It admits only the people or the
      email domains that the person names. It needs no app registration and no secrets.
-   - **With their GitHub account.** Recommend it only when the tools must act on each user's
-     GitHub account, or when anyone at all may use the project, because Access can't admit
-     everyone. It needs a GitHub OAuth app, which the person registers during setup.
-   - **With one shared token.** Recommend it only for a single client of the person's own, such
-     as one script.
+   - **With their GitHub account.** Recommend it only when the project is public, because Access
+     can't admit everyone, or when the tools must act on each user's GitHub account. It needs a
+     GitHub OAuth app, which the person registers during setup.
+   - **With one shared token.** It's one secret that everyone who holds it shares. Nobody signs
+     in as themselves, so the project sees every holder as the same single user.
 5. **If in a browser, who can open each page?** The answer depends on what's being built, so
    ask it about the pages from the first part: which ones anyone can open, and which ones need a
    sign-in. A project can have a sign-up page for anyone next to pages for named people only.
@@ -251,7 +274,7 @@ what comes next and whose last line starts with `Next:`.
 | Block                      | What you do                                                                                                                                                                                                                                                                    |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `QUESTION: <key>`          | The block says who answers. If it's you, decide from the interview. If it's the person and they already said it, use that. Otherwise ask them. Record the answer with `node scripts/setup.ts answer <key> <value>`, quoting a value that has spaces, and run the script again. |
-| `TASK: <id>`               | Relay the instruction and the link. Wait until the person says it's done, and run the script again. For `mcp-client`, record the person's `done`, `not-now`, or `failed` with `answer`. Never answer a task for them.                                                          |
+| `TASK: <id>`               | If the block has a part headed `You can do this task yourself:` and you have one of the tools that it names, do the task that way. Otherwise, relay the instruction and the link, and wait until the person says it's done. Then run the script again.                         |
 | `WAIT: <id>`               | Run the script again in about a minute. It's waiting on a GitHub Actions run, whose URL it prints. If the same run is still waiting after 30 minutes, report its URL to the person.                                                                                            |
 | `DONE`                     | Relay the report, then run `node scripts/setup.ts finish`.                                                                                                                                                                                                                     |
 | `REFUSED: <command>`       | Read the reason, fix it, and run the command again.                                                                                                                                                                                                                            |
@@ -266,9 +289,9 @@ The run goes in this order: the questions that need no account, the local steps 
 install, the person's block, the summary, and then the script's own work. The person's block holds
 the logins, the questions that read the accounts, and the tasks, back to back while the person is
 at the keyboard. Each task says how many tasks are left in the block. A task that's already done
-never appears, so when the person is signed in already, no login task shows up. Only
-`mcp-client` comes after the deploy, at the very end. Every other task, the API
-token included, is in the person's block. These are all the person tasks:
+never appears, so when the person is signed in already, no login task shows up. Every task is
+in the person's block, the API token included, even when you do it yourself. These are all the
+tasks:
 
 | Task                        | When it applies                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------- |
@@ -278,12 +301,8 @@ token included, is in the person's block. These are all the person tasks:
 | `zero-trust-org`            | The same choices, when the Cloudflare account has no Zero Trust organization.    |
 | `github-oauth-app`          | MCP clients sign in with GitHub.                                                 |
 | `github-oauth-app-previews` | MCP clients sign in with GitHub, and Previews support MCP sign-in.               |
-| `cloudflare-api-token`      | Always.                                                                          |
+| `cloudflare-api-token`      | Always. You create the token yourself when you have a tool that can.             |
 | `new-name`                  | The person said that resources with the project's name belong to something else. |
-| `mcp-client`                | The project keeps the MCP endpoint. Last, and `not-now` is an accepted answer.   |
-
-When the person says that MCP sign-in failed, record `answer mcp-client failed`. The next run names
-the next check.
 
 If the Cloudflare account already has a KV namespace, a D1 database, or a Worker with the
 project's name, which setup didn't create, the script asks whether it's from an earlier attempt
@@ -307,9 +326,10 @@ Stopping means ending your work, and it happens in exactly one of these two ways
    `Setup is not finished. Waiting on: <task>`, followed by the task's instruction, the project
    folder, and the prompt that resumes the run in a new session. The script prints all three.
 
-Don't stop anywhere else: not half set up, and not right after `finish`. Setup is finished when
-the last block that `finish` prints starts with `DONE`. A plain run's `DONE` means that `finish`
-comes next.
+Don't stop anywhere else: not half set up, not right after `finish`, and never to have the person
+connect or test an MCP client. The final report says how to connect one, and the build comes
+next. Setup is finished when the last block that `finish` prints starts with `DONE`. A plain
+run's `DONE` means that `finish` comes next.
 
 ## Finish
 
@@ -335,11 +355,10 @@ the state back. Fix the cause, run `node scripts/setup.ts` until it prints `DONE
 
 ## Report to the person
 
-Lead with what's still open: each task that the person answered with `not-now`, with the
-instruction that the `DONE` report gives for it. Then relay the rest of the `DONE` report: the
-repository, the parts and sign-in mode, the hostname and the MCP URL, the deploy run, and the live
-checks. End with the report's suggestions for later, such as Renovate. They're for after the app is
-built, so don't ask the person about them, and don't wait for them.
+Relay the `DONE` report: the repository, the parts and sign-in mode, the hostname and the MCP URL,
+the deploy run, and the live checks. Then relay its "Connect a client" entry and its suggestions
+for later, such as Renovate. They're information for after the app is built, so don't ask the
+person about them, and don't wait for them.
 
 ## Build what the person asked for
 

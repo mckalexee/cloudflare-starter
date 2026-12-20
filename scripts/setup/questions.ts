@@ -18,14 +18,7 @@ import {
   workersSubdomain,
   zoneFor,
 } from "./derive.ts";
-import type {
-  AnswerKey,
-  Answers,
-  Context,
-  QuestionKey,
-  TaskAnswerKey,
-  TreeFacts,
-} from "./types.ts";
+import type { AnswerKey, Answers, Context, QuestionKey, TreeFacts } from "./types.ts";
 
 /** One choice that the person can pick. */
 export type Option = { value: string; label: string };
@@ -126,6 +119,28 @@ function accountUsed(ctx: Context): string | undefined {
     return "the script already created resources in the earlier account";
   }
   return undefined;
+}
+
+// The zone in the account that most of the account's other Workers serve custom domains on, and
+// how many of those Workers do. A tie goes to the zone that the account lists first.
+function sharedZone(ctx: Context): { name: string; workers: number } | undefined {
+  const services = new Map<string, Set<string>>();
+  for (const domain of ctx.facts.workerDomains) {
+    if (domain.service !== ctx.repo.origin.name) {
+      services.set(
+        domain.zoneName,
+        (services.get(domain.zoneName) ?? new Set()).add(domain.service),
+      );
+    }
+  }
+  let best: { name: string; workers: number } | undefined;
+  for (const zone of ctx.facts.zones) {
+    const workers = services.get(zone.name)?.size ?? 0;
+    if (workers > (best?.workers ?? 0)) {
+      best = { name: zone.name, workers };
+    }
+  }
+  return best;
 }
 
 // The brief carries what the person is building into the finished project, so it must say
@@ -256,7 +271,7 @@ export const QUESTIONS: QuestionSpec[] = [
     key: "sign-in",
     decides: "person",
     store: "shared",
-    prompt: "How should MCP clients sign in?",
+    prompt: "How do people sign in to the MCP endpoint?",
     help: noHelp,
     options: () => [
       {
@@ -471,7 +486,7 @@ export const QUESTIONS: QuestionSpec[] = [
         : [],
     options: (ctx) => {
       const subdomain = workersSubdomain(ctx);
-      const options: Option[] = needsCustomDomain(ctx.answers)
+      const workersDev: Option[] = needsCustomDomain(ctx.answers)
         ? []
         : [
             {
@@ -479,13 +494,17 @@ export const QUESTIONS: QuestionSpec[] = [
               label: `${ctx.repo.origin.name}.${subdomain ?? "<subdomain>"}.workers.dev`,
             },
           ];
-      for (const zone of ctx.facts.zones) {
-        options.push({
-          value: `${ctx.repo.origin.name}.${zone.name}`,
-          label: `A custom domain on the zone ${zone.name}. Any hostname on the zone works.`,
-        });
-      }
-      return options;
+      const zones: Option[] = ctx.facts.zones.map((zone) => ({
+        value: `${ctx.repo.origin.name}.${zone.name}`,
+        label: `A custom domain on the zone ${zone.name}. Any hostname on the zone works.`,
+      }));
+      // The zone that the account's other Workers use comes first, ahead of workers.dev.
+      const shared = sharedZone(ctx);
+      const at = zones.findIndex(
+        (option) => option.value === `${ctx.repo.origin.name}.${shared?.name ?? ""}`,
+      );
+      const first = at === -1 ? [] : zones.splice(at, 1);
+      return [...first, ...workersDev, ...zones];
     },
     format: "",
     parse: (value) => {
@@ -498,12 +517,26 @@ export const QUESTIONS: QuestionSpec[] = [
     appliesWhen: "always",
     needed: (ctx) => workersSubdomain(ctx) !== undefined,
     suggest: (ctx) => {
+      const name = ctx.repo.origin.name;
+      const shared = sharedZone(ctx);
+      if (shared !== undefined) {
+        const others =
+          shared.workers === 1
+            ? "1 other Worker in the account serves a custom domain"
+            : `${String(shared.workers)} other Workers in the account serve custom domains`;
+        return {
+          value: `${name}.${shared.name}`,
+          reason:
+            (needsCustomDomain(ctx.answers) ? "This combination needs a custom domain, and " : "") +
+            `${others} on the zone ${shared.name}.`,
+        };
+      }
       const zone = ctx.facts.zones[0];
       if (needsCustomDomain(ctx.answers)) {
         return zone === undefined
           ? undefined
           : {
-              value: `${ctx.repo.origin.name}.${zone.name}`,
+              value: `${name}.${zone.name}`,
               reason: "This combination needs a custom domain, and the account has this zone.",
             };
       }
@@ -678,11 +711,6 @@ export function question(key: QuestionKey): QuestionSpec {
   return spec;
 }
 
-/** The values that each answer to a person task accepts. */
-export const TASK_ANSWERS: Record<TaskAnswerKey, string[]> = {
-  "mcp-client": ["done", "not-now", "failed"],
-};
-
 /** The result of checking an answer before the script records it. */
 export type AnswerCheck =
   | { ok: true; key: AnswerKey; value: string; store: "shared" | "local" }
@@ -701,20 +729,14 @@ const SETTLED: Record<string, string> = {
 export function precheckAnswer(
   key: string,
   raw: string,
-): { ok: true; spec: QuestionSpec | undefined; value: string } | { ok: false; reason: string } {
+): { ok: true; spec: QuestionSpec; value: string } | { ok: false; reason: string } {
   const settled = SETTLED[key];
   if (settled !== undefined) {
     return { ok: false, reason: settled };
   }
-  if (key === "mcp-client") {
-    const values = TASK_ANSWERS[key];
-    return values.includes(raw)
-      ? { ok: true, spec: undefined, value: raw }
-      : { ok: false, reason: `The ${key} answer is one of: ${values.join(", ")}.` };
-  }
   const spec = QUESTIONS.find((candidate) => candidate.key === key);
   if (spec === undefined) {
-    const keys = [...QUESTIONS.map((candidate) => candidate.key), "mcp-client"];
+    const keys = QUESTIONS.map((candidate) => candidate.key);
     return {
       ok: false,
       reason: `There's no question named ${key}. The keys are: ${keys.join(", ")}.`,
@@ -737,20 +759,6 @@ export function checkAnswer(key: string, raw: string, ctx: Context): AnswerCheck
     return pre;
   }
   const { spec } = pre;
-  if (spec === undefined) {
-    if (!hasMcp(ctx.answers)) {
-      return {
-        ok: false,
-        reason: "The project has no MCP endpoint, so there's no client to connect.",
-      };
-    }
-    return {
-      ok: true,
-      key: "mcp-client",
-      value: raw,
-      store: "local",
-    };
-  }
   const parsed = { value: pre.value };
   if (!spec.applies(ctx.answers)) {
     return {

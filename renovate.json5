@@ -47,6 +47,13 @@
       allowedVersions: "<25",
     },
     {
+      // Version 2 of the Vite plugin reads `cloudflare.config.ts` and no longer reads
+      // `wrangler.jsonc`, so it needs the move from Wrangler to cf. Remove this rule in that
+      // change: https://github.com/mckalexee/cloudflare-starter/issues/40
+      matchPackageNames: ["@cloudflare/vite-plugin"],
+      allowedVersions: "<2",
+    },
+    {
       groupName: "cloudflare",
       matchPackageNames: ["wrangler", "@cloudflare/**"],
     },

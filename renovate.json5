@@ -1,13 +1,17 @@
-// Renovate configuration. Renovate opens grouped update pull requests once a week, pins exact
-// versions, and merges patch updates on its own once CI passes. Blocks between `@starter:mcp` or
-// `@starter:web` and `@starter:end` belong to one half, so a project that drops that half can
-// delete them.
+// Renovate configuration. Once a week, Renovate opens one pull request with every minor and patch
+// update and merges it on its own once CI passes. Major updates, 0.x minor updates, and the MCP
+// packages each get a pull request that a person merges. Renovate pins exact versions. Blocks
+// between `@starter:mcp` or `@starter:web` and `@starter:end` belong to one half, so a project
+// that drops that half can delete them.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // The recommended preset also turns on the github-actions manager, which moves the action major
   // tags in `.github/workflows`.
   extends: ["config:recommended"],
-  schedule: ["before 6am on monday"],
+  // All of Monday, in UTC. The hosted Renovate app runs a repository once a day until the first
+  // Renovate pull request merges there, so a window of a few hours can go a whole week without a
+  // run inside it.
+  schedule: ["* * * * 1"],
   // CI's frozen install rejects any lockfile entry younger than pnpm's one-day minimum release age
   // unless pnpm-workspace.yaml excludes it. Waiting three days keeps update pull requests clear of
   // that check.
@@ -15,7 +19,9 @@
   prConcurrentLimit: 5,
   lockFileMaintenance: {
     enabled: true,
-    schedule: ["before 6am on monday"],
+    schedule: ["* * * * 1"],
+    // Renovate never puts lock file maintenance in a group, so it stays a second pull request.
+    automerge: true,
   },
   packageRules: [
     {
@@ -47,19 +53,29 @@
       groupName: "oxc",
       matchPackageNames: ["oxlint", "oxfmt", "oxlint-tsgolint"],
     },
-    // @starter:mcp
-    {
-      // `agents` requires an exact version of the MCP SDK, so the two move together and a person
-      // reviews every update.
-      groupName: "mcp",
-      matchPackageNames: ["agents", "@modelcontextprotocol/**"],
-      automerge: false,
-    },
-    // @starter:end
     // @starter:web
     {
       groupName: "react-router",
       matchPackageNames: ["react-router", "@react-router/**"],
+    },
+    // @starter:end
+    {
+      // One pull request for every minor and patch update, merged once CI passes. This rule comes
+      // after the named groups to take their minor and patch updates, so those groups now hold
+      // only major and 0.x updates. A 0.x minor can break, so it stays out and waits for a person.
+      groupName: "all non-major dependencies",
+      groupSlug: "all-minor-patch",
+      matchUpdateTypes: ["minor", "patch"],
+      matchCurrentVersion: "!/^0/",
+      automerge: true,
+    },
+    // @starter:mcp
+    {
+      // `agents` requires an exact version of the MCP SDK, so the two move together and a person
+      // reviews every update. This rule comes last to keep them out of the combined pull request.
+      groupName: "mcp",
+      matchPackageNames: ["agents", "@modelcontextprotocol/**"],
+      automerge: false,
     },
     // @starter:end
   ],

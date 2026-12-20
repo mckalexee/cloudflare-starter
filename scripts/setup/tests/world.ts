@@ -40,7 +40,6 @@ export const SHARED_ANSWERS: Scenario = {
   "cloudflare-account": ACCOUNT_A,
   "workers-subdomain": "acme",
   "access-otp": "yes",
-  "mcp-client": "not-now",
 };
 
 /** The 11 scenarios of the CI setup matrix. Two of them keep the D1 database. */
@@ -108,7 +107,7 @@ function worldOf(ctx: Context): WorldOptions {
   return WORLDS.get(ctx) ?? {};
 }
 
-const LOCAL_KEYS = new Set(["who-may-sign-in", "mcp-client"]);
+const LOCAL_KEYS = new Set(["who-may-sign-in"]);
 
 /** Records an answer the way `answer` does, with the tree changes that a new answer causes. */
 export function recordAnswer(ctx: Context, key: AnswerKey, value: string): void {
@@ -138,7 +137,7 @@ function touchTree(ctx: Context): void {
 }
 
 /** Does what the person would do for a task. */
-export function doTask(ctx: Context, id: string, scenario: Scenario): void {
+export function doTask(ctx: Context, id: string): void {
   const world = worldOf(ctx);
   const { facts, repo } = ctx;
   switch (id) {
@@ -191,9 +190,6 @@ export function doTask(ctx: Context, id: string, scenario: Scenario): void {
     case "cloudflare-api-token":
       facts.apiToken = { saved: true, valid: true };
       repo.secretSources.apiToken = hash("token");
-      break;
-    case "mcp-client":
-      recordAnswer(ctx, id, scenario[id] ?? "not-now");
       break;
     default:
       throw new Error(`The pretend person can't do the task ${id}.`);
@@ -374,7 +370,7 @@ export function walk(
         break;
       }
       case "task":
-        doTask(ctx, action.id, answers);
+        doTask(ctx, action.id);
         break;
       case "step":
         doStep(ctx, action.id);

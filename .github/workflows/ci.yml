@@ -133,8 +133,8 @@ jobs:
           fi
 
       # Each run runs the due steps and ends with one action: a question, a task, a wait, or
-      # done. The loop answers questions and the two last tasks from the scenario, and fails on
-      # any other question or task, or on a wait, because the fixture covers the rest.
+      # done. The loop answers questions from the scenario, and fails on any other question, on
+      # a task, or on a wait, because the fixture covers the rest.
       - name: Run the setup loop
         run: |
           export SETUP_FIXTURE="$RUNNER_TEMP/fixture.json"
@@ -151,7 +151,6 @@ jobs:
             # The fixture's KV namespaces and D1 databases exist before setup records them, so the
             # loop adopts them.
             [existing-resources]="earlier-attempt"
-            [mcp-client]="not-now"
           )
           for pair in $ANSWERS; do
             answer[${pair%%=*}]=${pair#*=}

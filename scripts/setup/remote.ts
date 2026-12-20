@@ -499,6 +499,25 @@ export const REAL_PROBES: { [K in keyof RemoteFacts]: (ctx: Context) => RemoteFa
         )
       : [];
   },
+  workerDomains: (ctx) => {
+    const id = accountId(ctx);
+    if (id === undefined || ctx.facts.wrangler === null) {
+      return [];
+    }
+    // The domains only feed the hostname suggestion, so a refused or failed call leaves the list
+    // empty instead of stopping the run.
+    const response = cloudflareApi(ctx, "GET", `/accounts/${id}/workers/domains`);
+    return Array.isArray(response.result)
+      ? response.result.flatMap((domain) =>
+          isRecord(domain) &&
+          typeof domain.hostname === "string" &&
+          typeof domain.zone_name === "string" &&
+          typeof domain.service === "string"
+            ? [{ hostname: domain.hostname, zoneName: domain.zone_name, service: domain.service }]
+            : [],
+        )
+      : [];
+  },
   accessOrganization: (ctx) => {
     if (!accessUsed(ctx.answers) || ctx.facts.cf === null || accountId(ctx) === undefined) {
       return null;

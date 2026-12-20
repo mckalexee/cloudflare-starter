@@ -2,10 +2,10 @@
 // so every action has the same shape: a first line that names the kind of action and its key,
 // the body, and a last line that starts with "Next:" and says what the agent does after it.
 import { devPort, hasD1, hasMcp, host, signIn } from "./derive.ts";
-import { question, TASK_ANSWERS } from "./questions.ts";
+import { question } from "./questions.ts";
 import { STEPS } from "./steps.ts";
 import { task } from "./tasks.ts";
-import type { Action, Context, StepId, TaskAnswerKey } from "./types.ts";
+import type { Action, Context, StepId } from "./types.ts";
 
 /** The command that runs the next action. */
 export const RUN = "node scripts/setup.ts";
@@ -69,7 +69,18 @@ export function renderTask(ctx: Context, action: Extract<Action, { kind: "task" 
       ? "This is the last person task in this block."
       : `Person tasks left in this block: ${String(action.remaining)}, this one included${maybe}.`,
     "",
-    "Relay this instruction to the person:",
+  ];
+  if (spec.agent === undefined) {
+    lines.push("Relay this instruction to the person:");
+  } else {
+    lines.push(
+      "You can do this task yourself:",
+      ...spec.agent(ctx),
+      "",
+      "If you have none of those tools, relay this instruction to the person:",
+    );
+  }
+  lines.push(
     ...spec.instruction(ctx),
     `Link: ${spec.link(ctx)}`,
     "",
@@ -77,14 +88,10 @@ export function renderTask(ctx: Context, action: Extract<Action, { kind: "task" 
     "",
     ...resume(ctx),
     "",
-  ];
-  if (spec.answerKey === undefined) {
-    lines.push(`Next: wait until the person says it's done, then run \`${RUN}\` again.`);
-  } else {
-    lines.push(
-      `Next: record the person's answer with \`${RUN} answer ${spec.answerKey} <${TASK_ANSWERS[spec.answerKey].join("|")}>\`, then run \`${RUN}\` again. Not now is an accepted answer, and only the person gives it. Never record an answer for this task on your own.`,
-    );
-  }
+    spec.agent === undefined
+      ? `Next: wait until the person says it's done, then run \`${RUN}\` again.`
+      : `Next: when you finish the task yourself, or the person says it's done, run \`${RUN}\` again.`,
+  );
   return lines;
 }
 
@@ -129,15 +136,41 @@ export function renderWait(ctx: Context, action: Extract<Action, { kind: "wait" 
   ];
 }
 
-// The tasks that the person answered with "not now", with the instruction for later.
-function openTasks(ctx: Context): string[] {
-  const keys: TaskAnswerKey[] = hasMcp(ctx.answers) ? ["mcp-client"] : [];
-  return keys
-    .filter((key) => ctx.local.answers[key] !== "done")
-    .map(
-      (key) =>
-        `- ${task(key).title} To do it later: ${task(key).instruction(ctx).join(" ")} (${task(key).link(ctx)})`,
+// The Claude Code server entry for bearer mode. Its `headersHelper` command reads the token from
+// `.dev.vars` when Claude Code connects, so the token stays out of every command line.
+function bearerServerJson(ctx: Context, url: string): string {
+  const devVars = `${ctx.repo.root}/.dev.vars`;
+  const helper = `echo "{\\"Authorization\\":\\"Bearer $(grep ^MCP_BEARER_TOKEN= ${devVars} | cut -d= -f2-)\\"}"`;
+  return JSON.stringify({ type: "http", url, headersHelper: helper });
+}
+
+/**
+ * How the person connects an MCP client once setup is done, for the done reports. It's
+ * information for later, not a task, so setup never waits on it. Empty without the MCP endpoint.
+ */
+export function renderConnect(ctx: Context): string[] {
+  if (!hasMcp(ctx.answers)) {
+    return [];
+  }
+  const url = `https://${host(ctx) ?? "<host>"}/mcp`;
+  const name = ctx.repo.origin.name;
+  const lines = [
+    "",
+    "Connect a client. This is information for the person to use later, not a setup task. Any MCP client can connect to the MCP URL:",
+    `- MCP URL: ${url}`,
+  ];
+  if (signIn(ctx.answers) === "bearer") {
+    lines.push(
+      `- Claude Code: run \`claude mcp add-json ${name} '${bearerServerJson(ctx, url)}'\`. Claude Code then reads the token from \`.dev.vars\` each time it connects, so the token never appears in a command or its configuration.`,
+      "- Other clients: send the token from `.dev.vars` as `Authorization: Bearer <token>`.",
     );
+  } else {
+    lines.push(
+      "- claude.ai: go to Settings > Connectors > Add custom connector, and enter the MCP URL.",
+      `- Claude Code: run \`claude mcp add --transport http ${name} ${url}\`, then run \`/mcp\` in Claude Code to sign in.`,
+    );
+  }
+  return lines;
 }
 
 /** The lines for done, with a report built from what the script read back. */
@@ -155,12 +188,7 @@ export function renderDone(ctx: Context, action: Extract<Action, { kind: "done" 
     "Brief, which finish moves into the What to build section of AGENTS.md:",
     ctx.answers.brief ?? "(none recorded)",
   );
-  const open = openTasks(ctx);
   lines.push(
-    "",
-    ...(open.length === 0
-      ? ["Open tasks: none."]
-      : ["Open tasks, which the person answered with not now:", ...open]),
     "",
     "Report:",
     `- Repository: https://github.com/${owner}/${name}`,
@@ -192,12 +220,7 @@ export function renderDone(ctx: Context, action: Extract<Action, { kind: "done" 
   for (const check of facts.live ?? []) {
     lines.push(`- Live check ${check.name}: ${check.ok ? "passed" : "failed"}. ${check.detail}`);
   }
-  if (hasMcp(ctx.answers)) {
-    lines.push(
-      `- MCP client: ${ctx.local.answers["mcp-client"] === "done" ? "connected" : "not now"}`,
-    );
-  }
-  lines.push(`- License: ${ctx.answers.license ?? "mit-0"}`);
+  lines.push(`- License: ${ctx.answers.license ?? "mit-0"}`, ...renderConnect(ctx));
   // Renovate is a suggestion for later and never a task, because a project works without it and
   // an installation on the whole GitHub account covers a new repository already.
   lines.push(

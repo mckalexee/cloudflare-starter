@@ -27,11 +27,8 @@ export type QuestionKey =
   | "access-otp"
   | "existing-resources";
 
-/** The key of the last person task, whose result is the person's answer. */
-export type TaskAnswerKey = "mcp-client";
-
 /** Every key that `node scripts/setup.ts answer` accepts. */
-export type AnswerKey = QuestionKey | TaskAnswerKey;
+export type AnswerKey = QuestionKey;
 
 /** Recorded answers by key. Lists, such as allowed GitHub accounts, are comma-separated text. */
 export type Answers = Partial<Record<AnswerKey, string>>;
@@ -41,6 +38,9 @@ export type Account = { id: string; name: string };
 
 /** A zone in the chosen Cloudflare account. */
 export type Zone = { id: string; name: string };
+
+/** A custom domain that serves a Worker in the chosen account. */
+export type WorkerDomain = { hostname: string; zoneName: string; service: string };
 
 /**
  * An Access application as the probes read it back. `destinations` holds the hostnames and paths
@@ -89,6 +89,8 @@ export type RemoteFacts = {
   workersSubdomain: string | null;
   /** The zones in the chosen account. */
   zones: Zone[];
+  /** The custom domains of the Workers in the chosen account, this project's included. */
+  workerDomains: WorkerDomain[];
   /** The account's Zero Trust organization, or `null` when it has none. */
   accessOrganization: {
     teamDomain: string;
@@ -185,7 +187,7 @@ export type RepoFacts = {
 
 /** What the script keeps in `setup.local.json`, which Git ignores. */
 export type LocalState = {
-  /** Answers that mustn't be committed: who may sign in and the two last tasks. */
+  /** Answers that mustn't be committed, such as who may sign in. */
   answers: Answers;
   /** Hashes of the secret values that the script uploaded last, by target. */
   secretHashes: Partial<Record<SecretTarget, string>>;
@@ -221,7 +223,6 @@ export type TaskId =
   | "github-oauth-app"
   | "github-oauth-app-previews"
   | "cloudflare-api-token"
-  | "mcp-client"
   | "new-name";
 
 /** The work steps, local and remote, in the order the planner runs them. */

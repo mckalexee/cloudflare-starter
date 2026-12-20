@@ -33,6 +33,11 @@ function only<T>(items: T[]): T {
   return item;
 }
 
+// Answers Wrangler's `auth token` call, so Cloudflare API calls have a login to use.
+function wranglerToken(call: { args: string[] }): { stdout: string } | undefined {
+  return call.args.includes("token") ? { stdout: '{"token":"wrangler-token"}' } : undefined;
+}
+
 function assertNotPrinted(printed: string[], ...secrets: string[]): void {
   const output = printed.join("\n");
   for (const secret of secrets) {
@@ -594,6 +599,38 @@ describe("probes", () => {
       ctx.local = readLocal(ctx.repo.root);
       assert.deepEqual(REAL_PROBES.apiToken(ctx), { saved: true, valid: true });
       assert.equal(recorder.requests.length, 1, "a valid token was checked twice");
+    } finally {
+      recorder.restore();
+    }
+  });
+
+  test("the account's Worker domains come from the API, and a refused call reads as none", () => {
+    const ctx = contextWithFiles({ parts: "web" });
+    const body = JSON.stringify({
+      success: true,
+      result: [
+        { hostname: "notes.acme.dev", zone_name: "acme.dev", service: "notes", id: "d1" },
+        { hostname: "broken.acme.dev", service: "broken" },
+      ],
+    });
+    let recorder = fake([wranglerToken], [() => ({ body })]);
+    try {
+      assert.deepEqual(REAL_PROBES.workerDomains(ctx), [
+        { hostname: "notes.acme.dev", zoneName: "acme.dev", service: "notes" },
+      ]);
+      assert.equal(
+        recorder.requests[0]?.url,
+        "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/workers/domains",
+      );
+    } finally {
+      recorder.restore();
+    }
+    recorder = fake(
+      [wranglerToken],
+      [() => ({ status: 403, body: '{"success":false,"errors":[{"message":"denied"}]}' })],
+    );
+    try {
+      assert.deepEqual(REAL_PROBES.workerDomains(ctx), []);
     } finally {
       recorder.restore();
     }

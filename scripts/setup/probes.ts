@@ -36,6 +36,7 @@ export const EMPTY_FACTS: RemoteFacts = {
   repository: null,
   workersSubdomain: null,
   zones: [],
+  workerDomains: [],
   accessOrganization: null,
   kvNamespaces: { production: null, preview: null },
   d1Databases: { production: null, preview: null },

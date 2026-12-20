@@ -61,8 +61,8 @@ function taskItem(id: TaskId): Item {
     action: (ctx) => ({
       kind: "task",
       id,
-      remaining: remainingTasks(ctx, spec.block),
-      maybeMore: spec.block === "first" && zeroTrustUnknown(ctx),
+      remaining: remainingTasks(ctx),
+      maybeMore: zeroTrustUnknown(ctx),
     }),
   };
 }
@@ -120,7 +120,7 @@ function includesAll(names: readonly string[] | null, wanted: readonly string[])
  * block: the logins, the questions that suggest answers from the accounts, and the other person
  * tasks, back to back while the person is at the keyboard. The summary ends that block and stops
  * the run, so the agent relays it before anything changes in GitHub or Cloudflare. The script's
- * own steps follow, and the two last tasks end the run.
+ * own steps follow, and the live checks end the run.
  */
 const ITEMS: Item[] = [
   questionItem("brief"),
@@ -244,7 +244,6 @@ const ITEMS: Item[] = [
     remote: true,
     satisfied: (ctx) => ctx.facts.live !== null && ctx.facts.live.every((check) => check.ok),
   }),
-  taskItem("mcp-client"),
 ];
 
 // Every question and task must have a place in the run, or the planner could never ask for it.
@@ -264,11 +263,10 @@ function isOpen(item: Item, ctx: Context, skipped: Set<string>): boolean {
   return item.remote === undefined || !skipped.has(item.remote);
 }
 
-/** How many person tasks in a block are still open, the current one included. */
-export function remainingTasks(ctx: Context, block: "first" | "last"): number {
+/** How many person tasks are still open, the current one included. */
+export function remainingTasks(ctx: Context): number {
   return TASKS.filter(
     (spec) =>
-      spec.block === block &&
       spec.applies(ctx) &&
       !spec.done(ctx) &&
       !(spec.id === "zero-trust-org" && zeroTrustUnknown(ctx)),

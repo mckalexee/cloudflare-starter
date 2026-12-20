@@ -1,35 +1,37 @@
-// The tasks that only the person can do, with the text that the agent relays. Each task says when
-// it applies, how the script sees that it's done, and one instruction with a link. Most tasks come
-// in one block before the script's own work. Connecting an MCP client comes last, and the
-// person's answer, which can be "not now", closes it.
+// The tasks that the script can't do itself, with the text that the agent relays. Each task says
+// when it applies, how the script sees that it's done, and one instruction with a link for the
+// person. A task that the agent can do with the right tool also says how. Every task comes in one
+// block before the script's own work.
 import {
   accessUsed,
   accountId,
   accountLabel,
   apiTokenLink,
+  apiTokenName,
+  apiTokenPermissions,
   customDomain,
   devPort,
-  hasMcp,
   host,
   signIn,
   workersSubdomain,
   zoneFor,
 } from "./derive.ts";
-import type { Context, TaskAnswerKey, TaskId } from "./types.ts";
+import type { Context, TaskId } from "./types.ts";
 
 /** Everything the script knows about one person task. */
 export type TaskSpec = {
   id: TaskId;
-  /** `first` tasks come before the script's work, and `last` tasks after the deploy. */
-  block: "first" | "last";
   title: string;
   applies: (ctx: Context) => boolean;
   done: (ctx: Context) => boolean;
   instruction: (ctx: Context) => string[];
   link: (ctx: Context) => string;
   detection: (ctx: Context) => string;
-  /** For the last task: the answer key that records the person's result. */
-  answerKey?: TaskAnswerKey;
+  /**
+   * For a task that the agent can do itself with the right tool: one line per tool, each naming
+   * the tool and how to do the task with it. The agent relays `instruction` when it has none.
+   */
+  agent?: (ctx: Context) => string[];
 };
 
 const CF_SCOPES = "account:read user:read access:read access:write offline";
@@ -45,23 +47,49 @@ function githubAppsUrl(ctx: Context): string {
     : "https://github.com/settings/applications/new";
 }
 
-// The Claude Code server entry for bearer mode. Its `headersHelper` command reads the token from
-// `.dev.vars` when Claude Code connects, so the token stays out of every command line.
-function bearerServerJson(ctx: Context, url: string): string {
-  const devVars = `${ctx.repo.root}/.dev.vars`;
-  const helper = `echo "{\\"Authorization\\":\\"Bearer $(grep ^MCP_BEARER_TOKEN= ${devVars} | cut -d= -f2-)\\"}"`;
-  return JSON.stringify({ type: "http", url, headersHelper: helper });
+// The zone that the token's Workers Routes permission covers, for a project on a custom domain.
+function tokenZone(ctx: Context): string | undefined {
+  const hostname = host(ctx);
+  return customDomain(ctx.answers) && hostname !== undefined
+    ? zoneFor(ctx, hostname)?.name
+    : undefined;
 }
 
-function mcpUrl(ctx: Context): string {
-  return `https://${host(ctx) ?? "<host>"}/mcp`;
+// The dashboard's names for the permission groups that the token link fills in.
+const PERMISSION_NAMES: Record<string, string> = {
+  workers_scripts: "Workers Scripts",
+  workers_kv_storage: "Workers KV Storage",
+  d1: "D1",
+  account_settings: "Account Settings",
+  workers_routes: "Workers Routes",
+};
+
+function permissionName(permission: { key: string; type: string }): string {
+  return `${PERMISSION_NAMES[permission.key] ?? permission.key} ${permission.type === "edit" ? "Edit" : "Read"}`;
+}
+
+// The token's permissions in words, such as "Workers Scripts Edit and Account Settings Read on
+// that account", for a tool that creates the token without the link.
+function tokenPermissions(ctx: Context): string {
+  const permissions = apiTokenPermissions(ctx.answers);
+  const words = permissions
+    .filter((permission) => permission.key !== "workers_routes")
+    .map(permissionName);
+  const last = words.pop() ?? "";
+  const list =
+    words.length === 0 ? last : `${words.join(", ")}${words.length > 1 ? "," : ""} and ${last}`;
+  const zone = tokenZone(ctx);
+  const routes = permissions.some((permission) => permission.key === "workers_routes");
+  return (
+    `${list} on that account` +
+    (routes && zone !== undefined ? `, and Workers Routes Edit on the zone ${zone}` : "")
+  );
 }
 
 /** Every person task, in the order the planner presents them. */
 export const TASKS: TaskSpec[] = [
   {
     id: "login-github",
-    block: "first",
     title: "Sign in to the GitHub CLI.",
     applies: () => true,
     done: (ctx) => ctx.facts.github !== null,
@@ -71,7 +99,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "login-wrangler",
-    block: "first",
     title: "Sign in to Wrangler.",
     applies: () => true,
     done: (ctx) => ctx.facts.wrangler !== null,
@@ -83,7 +110,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "login-cf",
-    block: "first",
     title: "Sign in to the Cloudflare CLI.",
     applies: (ctx) => accessUsed(ctx.answers),
     done: (ctx) => {
@@ -104,7 +130,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "zero-trust-org",
-    block: "first",
     title: "Create a Zero Trust organization.",
     applies: (ctx) => accessUsed(ctx.answers),
     done: (ctx) => ctx.facts.accessOrganization !== null,
@@ -117,7 +142,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "github-oauth-app",
-    block: "first",
     title: "Create the GitHub OAuth app and put its client ID and secret in .dev.vars.",
     applies: (ctx) => signIn(ctx.answers) === "github",
     done: (ctx) =>
@@ -148,7 +172,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "github-oauth-app-previews",
-    block: "first",
     title: "Create the GitHub OAuth app for Previews and put its values in .dev.vars.",
     applies: (ctx) => signIn(ctx.answers) === "github" && ctx.answers["oauth-previews"] === "yes",
     done: (ctx) =>
@@ -178,14 +201,11 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "cloudflare-api-token",
-    block: "first",
     title: "Create the Cloudflare API token for GitHub Actions and save it in a file.",
     applies: () => true,
     done: (ctx) => ctx.facts.apiToken.saved && ctx.facts.apiToken.valid === true,
     instruction: (ctx) => {
-      const hostname = host(ctx);
-      const zone =
-        customDomain(ctx.answers) && hostname !== undefined ? zoneFor(ctx, hostname) : undefined;
+      const zone = tokenZone(ctx);
       const lines =
         ctx.facts.apiToken.saved && ctx.facts.apiToken.valid === false
           ? [
@@ -199,10 +219,21 @@ export const TASKS: TaskSpec[] = [
       return [
         ...lines,
         `Open the link, which fills in the permissions, and pick the account ${accountLabel(ctx)}. Scope the account permissions to that account` +
-          (zone === undefined
-            ? ""
-            : ` and the Workers Routes permission to the zone ${zone.name}`) +
+          (zone === undefined ? "" : ` and the Workers Routes permission to the zone ${zone}`) +
           `. Create the token, then save it as the only contents of the file ${ctx.repo.apiTokenFile}, which is outside the repository. Create the folder if it's missing. Don't paste the token into the conversation.`,
+      ];
+    },
+    agent: (ctx) => {
+      const zone = tokenZone(ctx);
+      const file = ctx.repo.apiTokenFile;
+      const id = accountId(ctx);
+      const env = id === undefined ? "" : `CLOUDFLARE_ACCOUNT_ID=${id} `;
+      return [
+        `Use the first of these tools that you have. Write the token as the only contents of the file ${file}, which is outside the repository, and create the folder if it's missing. The token value never enters the conversation, so don't print it, and don't let a tool return it to you.`,
+        `- A Cloudflare connector or API tool whose login has the Account API Tokens Write permission: create an account API token named "${apiTokenName(ctx)}" in the account ${accountLabel(ctx)}, with ${tokenPermissions(ctx)}. These are the permissions that the link fills in. In the same call that creates the token, have the tool write the value to a place that the shell can read, such as a key in a temporary KV namespace. Copy it into the file in the project folder with \`${env}pnpm exec wrangler kv key get <key> --namespace-id <namespace ID> --remote > ${file}\`, then delete the temporary namespace.`,
+        `- A browser tool that's signed in to the Cloudflare dashboard: open the link, pick the account ${accountLabel(ctx)}, scope the account permissions to that account` +
+          (zone === undefined ? "" : ` and the Workers Routes permission to the zone ${zone}`) +
+          `, and create the token. Click the page's **Copy** button, then write the clipboard straight into the file from the shell, such as with \`pbpaste > ${file}\` on macOS. Don't take a screenshot or read the page while the token is on screen. Clear the clipboard afterward.`,
       ];
     },
     link: apiTokenLink,
@@ -211,7 +242,6 @@ export const TASKS: TaskSpec[] = [
   },
   {
     id: "new-name",
-    block: "first",
     title: "Start again with another project name.",
     applies: (ctx) => ctx.answers["existing-resources"] === "something-else",
     done: () => false,
@@ -220,40 +250,6 @@ export const TASKS: TaskSpec[] = [
     ],
     link: () => "https://github.com/mckalexee/cloudflare-starter/blob/main/SETUP.md",
     detection: () => "It doesn't. Setup continues in the new repository.",
-  },
-  {
-    id: "mcp-client",
-    block: "last",
-    title: "Connect an MCP client and sign in.",
-    applies: (ctx) => hasMcp(ctx.answers),
-    done: (ctx) => {
-      const answer = ctx.local.answers["mcp-client"];
-      return answer === "done" || answer === "not-now";
-    },
-    instruction: (ctx) => {
-      const url = mcpUrl(ctx);
-      const name = ctx.repo.origin.name;
-      const mode = signIn(ctx.answers);
-      const failed = ctx.local.answers["mcp-client"] === "failed";
-      const connect =
-        mode === "bearer"
-          ? `In your terminal, run \`claude mcp add-json ${name} '${bearerServerJson(ctx, url)}'\`. Claude Code then reads the token from \`.dev.vars\` each time it connects, so the token never appears in a command or its configuration. Then ask Claude to call \`example_echo_message\`.`
-          : `Add ${url} as a custom connector in claude.ai under Settings > Connectors > Add custom connector, or run \`claude mcp add --transport http ${name} ${url}\` and then \`/mcp\` in Claude Code. Sign in, then ask Claude to call \`example_echo_message\`.`;
-      if (!failed) {
-        return [connect];
-      }
-      const check =
-        mode === "github"
-          ? `Sign-in failed. If it ended with access_denied, the GitHub account isn't in the allowed accounts: change them with \`node scripts/setup.ts answer allowed-github <logins>\`. Otherwise compare the callback URL in the GitHub OAuth app with https://${host(ctx) ?? "<host>"}/callback, and generate a new client secret into \`.dev.vars\` so the script uploads it again.`
-          : mode === "access"
-            ? "Sign-in failed. Check that the email address you signed in with is in the Access policy: change it with `node scripts/setup.ts answer who-may-sign-in <entries>`. If the login page offers no method that works for you, add the one-time PIN login method in the Zero Trust dashboard."
-            : "The connection failed. Check that the client sends the token from `.dev.vars` in the Authorization header. To use a fresh token, replace MCP_BEARER_TOKEN in `.dev.vars`, and the script uploads it again.";
-      return [check, `Then try again: ${connect}`];
-    },
-    link: (ctx) =>
-      `https://github.com/${ctx.repo.origin.owner}/${ctx.repo.origin.name}#connect-an-mcp-client`,
-    detection: () => "The person's answer. Not now is an accepted answer.",
-    answerKey: "mcp-client",
   },
 ];
 

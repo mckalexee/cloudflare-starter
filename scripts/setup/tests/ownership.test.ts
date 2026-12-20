@@ -9,6 +9,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import { conflicts } from "../derive.ts";
+import { renderConnect } from "../output.ts";
 import { plan } from "../planner.ts";
 import { loadContext, readOrigin, RefusalError } from "../probes.ts";
 import { checkAnswer } from "../questions.ts";
@@ -170,7 +171,7 @@ describe("the bearer client command", () => {
       { parts: "mcp", "sign-in": "bearer", hostname: "workers.dev" },
       { MCP_BEARER_TOKEN: secret },
     );
-    const text = task("mcp-client").instruction(ctx).join(" ");
+    const text = renderConnect(ctx).join(" ");
     assert.ok(!text.includes(secret));
     const json = /claude mcp add-json acme-tools '([^']+)'/.exec(text)?.[1] ?? "";
     const server: unknown = JSON.parse(json);

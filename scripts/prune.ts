@@ -20,14 +20,15 @@
 // A selection deletes the marked blocks of the kinds it drops, replaces the blocks that it swaps
 // for other content, deletes the files that belong only to those kinds, and removes their
 // dependencies and scripts from `package.json`. A marker is a comment line that holds only
-// `@starter:mcp`, `@starter:web`, `@starter:oauth`, `@starter:access`, or `@starter:d1`, such as
+// `@starter:` and a kind, `mcp`, `web`, `oauth`, `access`, `d1`, or `template`, such as
 // `// @starter:web` in code or `<!-- @starter:web -->` in Markdown, and a later `@starter:end` line
 // closes the block. Blocks don't nest. `@starter:oauth` blocks belong to the OAuth flow inside the
 // MCP part, so bearer mode and Access sign-in drop them, or swap them for their own code, and keep
 // the rest of the MCP part.
 // `@starter:access` blocks belong to the Cloudflare Access identity check, which both the web app
 // and Access sign-in use, so only a selection with neither drops them. `@starter:d1` blocks belong
-// to the D1 database, which doesn't depend on either part.
+// to the D1 database, which doesn't depend on either part. `@starter:template` blocks hold notes
+// that are true only of the template before setup, so every selection and `--finish` drop them.
 //
 // `--finish` strips the remaining marker lines and rewrites the `Halves present:` line in
 // `AGENTS.md` to name what's left. It deletes `SETUP.md` and the `README.md` line that points to
@@ -45,7 +46,7 @@
 import { lstatSync, readdirSync, readFileSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
-type Kind = "mcp" | "web" | "oauth" | "access" | "d1";
+type Kind = "mcp" | "web" | "oauth" | "access" | "d1" | "template";
 type Variant = "mcp-only" | "app-only" | "bearer";
 type Part = "mcp" | "web";
 type SignIn = "github" | "bearer" | "access";
@@ -118,7 +119,7 @@ const SKIP_DIRS = new Set([
 ]);
 const SKIP_FILES = new Set([SELF, "pnpm-lock.yaml", "worker-configuration.d.ts"]);
 const MARKER = /^\s*(?:\/\/|#|<!--)\s*@starter:([a-z][a-z0-9]*)\s*(?:-->)?\s*$/;
-const KINDS = new Set<string>(["mcp", "web", "oauth", "access", "d1"]);
+const KINDS = new Set<string>(["mcp", "web", "oauth", "access", "d1", "template"]);
 const PARTS = new Set<string>(["mcp", "web"]);
 const SIGN_INS = new Set<string>(["github", "bearer", "access"]);
 const DATABASES = new Set<string>(["d1", "none"]);
@@ -1281,7 +1282,7 @@ function planSelection(ws: Workspace, label: string, spec: FragmentSpec, report:
     const swaps = spec.swaps.filter((swap) => swap.file === file);
     try {
       const result = processBlocks(file, ws.read(file), {
-        drop: spec.dropKinds,
+        drop: [...spec.dropKinds, "template"],
         swaps,
         cover: spec.swapsCover.includes(file),
         strip: false,
@@ -1351,8 +1352,10 @@ function planFinish(ws: Workspace, report: Report): void {
   const stripped = section(report, "Stripped markers");
   for (const file of ws.textFiles()) {
     try {
+      // The template notes go before the text edits run, because a note can mention the
+      // runbook, and the edit that removes the runbook's pointer allows only one such line.
       const result = processBlocks(file, ws.read(file), {
-        drop: [],
+        drop: ["template"],
         swaps: [],
         cover: false,
         strip: true,

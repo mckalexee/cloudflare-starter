@@ -78,7 +78,14 @@ function finishedProject(): { root: string; fixture: string; home: string } {
   write(
     root,
     "AGENTS.md",
-    "# acme-tools\n\n<!-- setup:begin -->\n\n> Setup isn't finished.\n\n<!-- setup:end -->\n\nHalves present: web app.\n\n## Commands\n\nRun pnpm verify.\n",
+    "# acme-tools\n\n<!-- setup:begin -->\n\n> Setup isn't finished.\n\n<!-- setup:end -->\n\nHalves present: web app.\n\n<!-- @starter:template -->\n\n> This is the template before setup.\n\n<!-- @starter:end -->\n\n## Commands\n\nRun pnpm verify.\n",
+  );
+  // The template note mentions SETUP.md too, so `--finish` must drop it before it removes the
+  // one line that points to the runbook.
+  write(
+    root,
+    "README.md",
+    "# acme-tools\n\nTo start, follow [SETUP.md](SETUP.md).\n\n<!-- @starter:template -->\n\n> This is the template before setup. SETUP.md asks how people sign in.\n\n<!-- @starter:end -->\n\n## Run it\n\nRun pnpm dev.\n",
   );
   write(root, "src/web/app.ts", "// The web app.\nexport const app = 1;\n");
   write(
@@ -248,6 +255,12 @@ describe("the finish flow", () => {
       /\n## What to build\n\nTracks support requests for the Acme team\. First, build a tool/,
     );
     assert.match(agents, /delete this section once it stops helping/);
+    // The notes that hold only for the template are gone, and so is the pointer to the runbook.
+    assert.ok(!agents.includes("template before setup"), agents);
+    assert.equal(
+      readFileSync(path.join(root, "README.md"), "utf8"),
+      "# acme-tools\n\n## Run it\n\nRun pnpm dev.\n",
+    );
     assert.ok(recorder.printed.some((line) => line.startsWith("Tracks support requests")));
     assert.ok(!readFileSync(path.join(root, ".gitignore"), "utf8").includes("setup.local.json"));
     assert.equal(git(root, "log", "-1", "--format=%s").trim(), FINISH_SUBJECT);

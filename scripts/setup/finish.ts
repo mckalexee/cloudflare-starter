@@ -9,7 +9,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 
 import { read, run, say, StepError } from "./exec.ts";
-import { RUN } from "./output.ts";
+import { renderConnect, RUN } from "./output.ts";
 import { finishBlockers } from "./planner.ts";
 import { loadContext, readOrigin } from "./probes.ts";
 import { repoSlug } from "./remote.ts";
@@ -24,12 +24,14 @@ export function finishCopyDir(origin: { owner: string; name: string }): string {
   return path.join(homedir(), ".config", `setup-${origin.owner}-${origin.name}`, "finish");
 }
 
-// Setup is done, but the request isn't: the brief says what to build next.
-function buildNext(brief: string | undefined): string[] {
+// Setup is done, but the request isn't: the brief says what to build next. Connecting a client
+// is information for the person, so the build doesn't wait on it.
+function buildNext(ctx: Context): string[] {
   return [
+    ...renderConnect(ctx),
     "",
     "Brief, now in the What to build section of AGENTS.md:",
-    brief ?? "(none recorded)",
+    ctx.answers.brief ?? "(none recorded)",
     "",
     "Next: build what the brief names, the way that the How to work section of AGENTS.md describes. Investigate from the brief and .plans/first-build.md, write a plan and have it reviewed, play it back to the person, then implement it on a branch with a pull request. docs/workflow.md has the detail for each phase.",
   ];
@@ -207,7 +209,7 @@ export function checkDeploy(root: string, copy: string): number {
     "DONE",
     `Setup is finished. The finish commit deployed in ${deploy.url}, and every live check passed.`,
     `The copy of the setup script and the API token file, ${ctx.repo.apiTokenFile}, are deleted. GitHub keeps the token as the CLOUDFLARE_API_TOKEN secret.`,
-    ...buildNext(ctx.answers.brief),
+    ...buildNext(ctx),
   );
   return 0;
 }
@@ -279,7 +281,7 @@ export function finish(root: string, fixtureFile: string | undefined, scriptDir:
       "",
       "DONE",
       "Setup is finished: the setup files are removed and committed. Fixture mode skipped the push and the deploy checks.",
-      ...buildNext(ctx.answers.brief),
+      ...buildNext(ctx),
     );
     return 0;
   }

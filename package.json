@@ -48,7 +48,7 @@
     "@vitest/coverage-istanbul": "5.1.2",
     "cf": "1.1.0",
     "msw": "3.0.11",
-    "oxfmt": "0.76.0",
+    "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2",

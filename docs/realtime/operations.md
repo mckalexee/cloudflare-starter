@@ -171,7 +171,8 @@ lists what else is billed, from
    again, the rate limiting ones with their own `namespace_id`.
 3. The Worker checks each upgrade and rate limits it before the object, and the object caps its
    sockets and messages, as the rules describe.
-4. Every object that writes storage sets an alarm that deletes it.
+4. Every temporary object that writes storage sets an alarm that deletes it, and no request can
+   create an object that's meant to stay.
 5. The client reconnects and stops on your "don't come back" codes, as [client.md](client.md)
    describes.
 

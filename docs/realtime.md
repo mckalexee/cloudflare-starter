@@ -78,13 +78,16 @@ passes on, and overwrites any value that the client sent under the same name.
    spending limit doesn't block messages on a socket that's already open, as
    [Spend management](https://developers.cloudflare.com/durable-objects/platform/spend-management/)
    describes, so your caps are what stop a flood.
-6. **Write nothing until a real action, and expire every object with its one alarm.** The
-   constructor runs on every wake. In one project, a `CREATE TABLE` in the constructor stored data
-   for every name that anyone looked up, so create tables and rows when someone first does
-   something. Storage stays until your code deletes it, so set an alarm that ends the object, and
-   call `this.ctx.storage.deleteAll()` in `alarm()`. An object has one alarm, and `setAlarm`
-   replaces it. Delivery is at least once, so `alarm()` must be safe to run twice. From
-   compatibility date 2026-02-24, `deleteAll()` also deletes the alarm. See
+6. **Write nothing until a real action, and expire every temporary object with its one alarm.**
+   The constructor runs on every wake. In one project, a `CREATE TABLE` in the constructor stored
+   data for every name that anyone looked up, so create tables and rows when someone first does
+   something. Storage stays until your code deletes it. For an object that people create and
+   leave, such as a room or a match, set an alarm that ends it, and call
+   `this.ctx.storage.deleteAll()` in `alarm()`. An object that holds what the project keeps, such
+   as one scoreboard under a fixed name, sets no such alarm, so make sure that a request can't
+   create more of them. An object has one alarm, and `setAlarm` replaces it. Delivery is at least
+   once, so `alarm()` must be safe to run twice. From compatibility date 2026-02-24, `deleteAll()`
+   also deletes the alarm. See
    [Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).
 7. **Treat a deploy as a disconnect that clients recover from.** By default, an object adopts new
    code when it next hibernates, or after 300 seconds. Hibernation API sockets stay connected when
@@ -142,8 +145,9 @@ These steps add what's specific to a Durable Object class:
    Don't repeat `exports` under `previews`. Wrangler rejects it there with a warning.
 
 4. Choose how the Worker reaches the class:
-   - **`ctx.exports`:** call `c.executionCtx.exports.Room` in a route. It needs no binding, and
-     each Preview still gets its own namespace, so Cloudflare recommends it, as
+   - **`ctx.exports`:** call `c.executionCtx.exports.Room` in a route. Its type comes from
+     `worker-configuration.d.ts`, after `pnpm typegen` runs with the class exported. It needs no
+     binding, and each Preview still gets its own namespace, so Cloudflare recommends it, as
      [Preview resources](https://developers.cloudflare.com/workers/previews/resources/#durable-objects)
      describes.
    - **An `env` binding:** declare it at the top level and again under `previews`, and call

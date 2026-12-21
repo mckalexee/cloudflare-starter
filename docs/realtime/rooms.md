@@ -79,8 +79,8 @@ override fetch(): Response {
 ```
 
 A browser can't read the status of a refused upgrade. It sees close code 1006, the same as for a
-network failure, so without the message and the close code the client retries forever. Use codes
-from 4000 to 4999, which the [WebSocket protocol](https://www.rfc-editor.org/rfc/rfc6455#section-7.4.2)
+network failure, so without the message and the close code the client keeps retrying a room
+that will never accept it. Use codes from 4000 to 4999, which the [WebSocket protocol](https://www.rfc-editor.org/rfc/rfc6455#section-7.4.2)
 leaves to applications, and a reason of at most 123 bytes, as
 [`close()`](https://developers.cloudflare.com/workers/runtime-apis/websockets/#close) describes.
 [client.md](client.md) covers what the client does with each code.

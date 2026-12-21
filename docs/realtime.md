@@ -44,9 +44,10 @@ build on these rules and don't repeat them.
    I/O, and no event in progress, after 10 seconds idle. An object that can hibernate isn't billed
    for duration, as [Lifecycle](https://developers.cloudflare.com/durable-objects/concepts/durable-object-lifecycle/)
    and [Pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/) describe. In
-   `webSocketClose`, call a bare `ws.close()`. Without it, at this project's compatibility date, the
-   client waits about 10 seconds and then sees code 1006. Don't pass the code that you received:
-   `ws.close(code, reason)` throws for 1005 and 1006.
+   `webSocketClose`, call a bare `ws.close()`. Without it, in a test at this project's
+   compatibility date, the client waited about 10 seconds and then saw code 1006. Don't pass on
+   the code that you received without a check: `ws.close(code, reason)` throws for the codes that
+   can't be sent, which are 1004, 1005, 1006, and 1015.
 2. **Decide what must survive a restart, and keep it in storage or in a socket attachment.**
    Memory is lost when the object hibernates, when a deploy gives it new code, and when it's
    evicted. A socket's attachment (`ws.serializeAttachment()`) holds at most 16,384 bytes, as
@@ -86,9 +87,11 @@ passes on, and overwrites any value that the client sent under the same name.
    `this.ctx.storage.deleteAll()` in `alarm()`. An object that holds what the project keeps, such
    as one scoreboard under a fixed name, sets no such alarm, so make sure that a request can't
    create more of them. An object has one alarm, and `setAlarm` replaces it. Delivery is at least
-   once, so `alarm()` must be safe to run twice. From compatibility date 2026-02-24, `deleteAll()`
-   also deletes the alarm. See
-   [Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/).
+   once, so `alarm()` must be safe to run twice, as
+   [Alarms](https://developers.cloudflare.com/durable-objects/api/alarms/) describes. From
+   compatibility date 2026-02-24, `deleteAll()` also deletes the alarm, as the
+   [SQLite storage API](https://developers.cloudflare.com/durable-objects/api/sqlite-storage-api/)
+   describes.
 7. **Treat a deploy as a disconnect that clients recover from.** By default, an object adopts new
    code when it next hibernates, or after 300 seconds. Hibernation API sockets stay connected when
    the object updates after it hibernates, but a forced update disconnects them. A new Worker
@@ -145,8 +148,9 @@ These steps add what's specific to a Durable Object class:
    Don't repeat `exports` under `previews`. Wrangler rejects it there with a warning.
 
 4. Choose how the Worker reaches the class:
-   - **`ctx.exports`:** call `c.executionCtx.exports.Room` in a route. Its type comes from
-     `worker-configuration.d.ts`, after `pnpm typegen` runs with the class exported. It needs no
+   - **`ctx.exports`:** read `c.executionCtx.exports.Room` in a route. Hono types `exports` as
+     `any`, so give the value its type when you read it:
+     `const rooms: DurableObjectNamespace<Room> = c.executionCtx.exports.Room;`. It needs no
      binding, and each Preview still gets its own namespace, so Cloudflare recommends it, as
      [Preview resources](https://developers.cloudflare.com/workers/previews/resources/#durable-objects)
      describes.
@@ -183,7 +187,7 @@ These steps add what's specific to a Durable Object class:
    });
    ```
 
-   With `ctx.exports`, the last line calls `c.executionCtx.exports.Room.getByName(name)`.
+   With `ctx.exports`, the last line calls `getByName(name)` on the typed value from step 4.
 
 7. Add tests, as [Test Durable Objects and WebSockets](testing.md#test-durable-objects-and-websockets)
    describes.

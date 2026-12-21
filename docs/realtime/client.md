@@ -157,8 +157,8 @@ constructor(ctx: DurableObjectState, env: Env) {
 | --------------------------------------------- | ---------------------------------------------------------------------------- | ----------------------------------------------- |
 | 1000 or 1005, after the page called `close()` | The close that the page started finished                                     | Nothing                                         |
 | 1006                                          | No close message arrived: a network failure, a restart, or a refused upgrade | Reconnect with backoff                          |
-| A "don't come back" code from 4000 to 4999    | The object ended the session, such as when another tab took the seat         | Stop, and show the reason from the last message |
-| Any other                                     | The socket dropped                                                           | Reconnect with backoff                          |
+| A code in your "don't come back" list         | The object ended the session, such as when another tab took the seat         | Stop, and show the reason from the last message |
+| Any other, your other 4000 codes included     | The socket dropped                                                           | Reconnect with backoff                          |
 
 A client that closes with 1000 sees 1005 when the object replies with a bare `ws.close()`, as the
 [rules](../realtime.md#rules-for-every-design) require. Code 1005 means that the close carried no

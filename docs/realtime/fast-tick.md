@@ -159,8 +159,8 @@ describes. The running state is in memory, so it's lost, on purpose.
 - Test the simulation as pure code, tick by tick, with a fixed seed.
 - In object tests, shorten the tick and seed the random source through a setting that only tests
   change, and never wait on real deadlines.
-- Pause the loop before `evictDurableObject()`. It waits on a pending timer, so it hangs while
-  the loop runs.
+- Pause the loop before `evictDurableObject()`. In a test here, it didn't return while an
+  interval was pending.
 
 [Test Durable Objects and WebSockets](../testing.md#test-durable-objects-and-websockets) has the
 helpers.

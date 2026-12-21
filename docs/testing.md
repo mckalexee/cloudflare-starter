@@ -183,9 +183,9 @@ the full list:
   describes, so use it instead.
 - `evictDurableObject(stub)` discards the object's memory and keeps its storage. A socket that the
   object accepted with `acceptWebSocket` stays open, as it would through hibernation. With
-  `{ webSockets: "close" }`, the client sees close code 1006.
+  `{ webSockets: "close" }`, the client saw close code 1006 in a test here.
 - `listDurableObjectIds(namespace)` returns the IDs of the objects created in a namespace. It needs
-  an `env` binding, such as `env.ROOM`, and fails with `exports.Room`.
+  an `env` binding, such as `env.ROOM`. In a test here, it failed with `exports.Room`.
 
 An object keeps its storage for the rest of the test file, so give each test its own name. Socket
 tests pass under the default isolation and under `--no-isolate`.

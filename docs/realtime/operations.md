@@ -22,9 +22,9 @@ describes. The rules say what that means for sockets. Beyond that:
   one deploy, such as a security fix that can't wait, add
   `--durable-objects-code-update-mode immediate` to `wrangler deploy`, which resets every running
   object at once.
-- An object that never hibernates, such as one that runs a simulation, always waits the full
-  `max_delay` and then resets. [fast-tick.md](fast-tick.md#what-survives-an-interruption) says
-  what it keeps.
+- An object that never hibernates, such as one that runs a simulation, resets when `max_delay`
+  passes at the latest, and can reset earlier.
+  [fast-tick.md](fast-tick.md#what-survives-an-interruption) says what it keeps.
 - The strategy doesn't delay restarts for Workers runtime updates, as
   [Limitations](https://developers.cloudflare.com/durable-objects/deployments/durable-objects-code-updates/#limitations)
   describes, so clients reconnect even when you haven't deployed. [client.md](client.md) covers
@@ -68,8 +68,8 @@ has the commands.
 [deploy.md](../deploy.md#d1-and-durable-objects) covers the namespace that each Preview gets, and
 the binding under `previews`. Also:
 
-- A Preview's objects keep their storage across the pushes to its pull request, and lose it when
-  the Preview is deleted, as
+- A Preview's objects keep their storage from one deploy of that Preview to the next, and lose
+  it when the Preview is deleted, as
   [Preview resources](https://developers.cloudflare.com/workers/previews/resources/#durable-objects)
   describes. A push can meet storage that an earlier push wrote in an older shape, the same as
   production can.
@@ -111,10 +111,12 @@ if (!success) throw new HttpError(429, "Too many sockets. Try again in a minute.
   included. Without its own ID, every Preview spends production's budget.
 - Cloudflare advises against a key from the IP address, which many people can share, as
   [Best practices](https://developers.cloudflare.com/workers/runtime-apis/bindings/rate-limit/#best-practices)
-  describes. Key on a browser ID: a random value in a cookie that the Worker sets, with its shape
-  checked. Fall back to the address only for a request without one. Key an IPv6 address by its
-  first four groups, its /64, after you expand `::`, because one device can use many addresses in
-  its /64.
+  describes. A cookie alone is worse: a script sends a new value with each request and never
+  reaches the limit. So use two limits. Key the one that stops a flood on the address, set high
+  enough for an office that shares one. Key a tighter one on a browser ID, a random value in a
+  cookie, only when the Worker signs the cookie and checks the signature, so that a client can't
+  make up a new ID. Key an IPv6 address by its first four groups, its /64, after you expand `::`,
+  because one device can use many addresses in its /64.
 - In tests, the local binding counts exactly: with a limit of 3, the fourth upgrade with one key
   got 429. A suite that sends every request with one key runs out, so give each test its own key,
   such as its own cookie.

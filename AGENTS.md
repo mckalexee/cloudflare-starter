@@ -135,6 +135,14 @@ Change these together: the tools in `src/mcp/tools/`, their tests in `test/mcp/`
 5. Tell the user to set the production secret before the next deploy. `wrangler deploy` fails
    while a required secret is missing. [docs/deploy.md](docs/deploy.md) covers Preview secrets.
 
+### Add live updates or multiplayer (a Durable Object or a WebSocket)
+
+1. Read [docs/realtime.md](docs/realtime.md) before you plan, then the pattern pages that it names.
+2. Put each class in its own directory under `src/`, and export it from `src/worker.ts`. Only a
+   test that reaches the object catches a missing export.
+3. Declare the class under the top-level `exports` in `wrangler.jsonc`, not `migrations`, and
+   don't repeat it under `previews`.
+
 <!-- @starter:d1 -->
 
 ### Add a migration
@@ -217,6 +225,7 @@ Topic guides:
 - [docs/workflow.md](docs/workflow.md): the phases, delegation, and reviews.
 - [docs/deploy.md](docs/deploy.md): secrets, Previews, the API token, and Renovate.
 - [docs/testing.md](docs/testing.md): the test runtime and helpers.
+- [docs/realtime.md](docs/realtime.md): live updates, WebSockets, and Durable Objects.
 
 <!-- @starter:mcp -->
 

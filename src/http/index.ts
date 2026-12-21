@@ -17,6 +17,7 @@ import { type Identity, resolveIdentity } from "#http/access.ts";
 // @starter:end
 import { handleError } from "#http/errors.ts";
 import { logRequests } from "#http/logging.ts";
+import { mutableResponse } from "#http/mutable-response.ts";
 // @starter:web
 import { apiRoutes } from "#http/routes/api.ts";
 // @starter:end
@@ -76,6 +77,9 @@ export function createApp() {
     }
   });
   // @starter:end
+  // Registered after every middleware that sets headers, so that it copies a response with
+  // immutable headers before they set theirs.
+  app.use(mutableResponse);
   app.onError(handleError);
 
   app.route("/", healthRoutes);

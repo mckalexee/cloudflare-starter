@@ -234,6 +234,8 @@ required, because `pnpm deploy` is a built-in pnpm command.
   request: investigate, plan, review, implement.
 - [docs/deploy.md](docs/deploy.md): secrets, Previews, custom domains, Renovate, and observability.
 - [docs/testing.md](docs/testing.md): how tests run in workerd and the test helpers.
+- [docs/realtime.md](docs/realtime.md): live updates and multiplayer with WebSockets and Durable
+  Objects, and the page for each pattern.
 
 <!-- @starter:mcp -->
 

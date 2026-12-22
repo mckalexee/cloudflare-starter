@@ -329,9 +329,11 @@ page:
 <!-- @starter:end -->
 
 - **Durable Objects:** each Preview gets its own namespace and storage for a class that the same
-  Worker defines, and that state is deleted with the Preview. Define the class and its migration,
-  and declare the binding in `previews.durable_objects.bindings` too if code reads it from `env`,
-  or the Preview can fail with error 1101.
+  Worker defines, and that state is deleted with the Preview. Declare the class in `exports`, not
+  with a migration. `wrangler deploy` and `wrangler preview`, which this project's workflows run,
+  work with `exports`, and `wrangler versions upload` doesn't. If code reads the class from `env`,
+  declare the binding in `previews.durable_objects.bindings` too, or the Preview can fail with
+  error 1101. [realtime.md](realtime.md) covers how to add a class.
 
 <!-- @starter:d1 -->
 

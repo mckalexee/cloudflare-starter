@@ -156,6 +156,83 @@ it("reads the upstream value", async () => {
 });
 ```
 
+## Test Durable Objects and WebSockets
+
+`openSocket(url, fetcher)` from `test/helpers/sockets.ts` sends an upgrade through the Worker
+entry, or through any function that answers a `Request`, and accepts the socket. It throws when
+the response isn't a `101`. Call `useSockets()` at the top of the file, so that every socket a
+test leaves open closes after the test.
+
+- `send(value)` sends a string or an `ArrayBuffer` as it is, and any other value as JSON.
+- `next(timeoutMs)` waits for the next message and parses a JSON text message. It rejects when no
+  message arrives within the timeout, 2 seconds by default.
+- `closed()` resolves with the close code and reason.
+
+The upgrade carries only the `Upgrade` header. To send another header, such as `Origin`, pass a
+fetcher that sets it.
+
+`cloudflare:test` reaches an object through a stub, for a class that `src/worker.ts` exports. Read
+[Test APIs](https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/) for
+the full list:
+
+- `runInDurableObject(stub, (instance, state) => ...)` runs a function inside the object, such as
+  one that seeds or reads storage.
+- `runDurableObjectAlarm(stub)` runs the object's alarm now, if one is set, and returns whether it
+  ran. Fake timers don't fire alarms, as
+  [Known issues](https://developers.cloudflare.com/workers/testing/vitest-integration/known-issues/)
+  describes, so use it instead.
+- `evictDurableObject(stub)` discards the object's memory and keeps its storage. A socket that the
+  object accepted with `acceptWebSocket` stays open, as it would through hibernation. With
+  `{ webSockets: "close" }`, the client saw close code 1006 in a test here.
+- `listDurableObjectIds(namespace)` returns the IDs of the objects created in a namespace. It needs
+  an `env` binding, such as `env.ROOM`. In a test here, it failed with `exports.Room`.
+
+An object keeps its storage for the rest of the test file, so give each test its own name. Socket
+tests pass under the default isolation and under `--no-isolate`.
+
+This example tests the `Room` class and route from
+[Add a class to this project](realtime.md#add-a-class-to-this-project):
+
+```ts
+import { evictDurableObject, runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
+import { expect, it } from "vitest";
+
+import { openSocket, useSockets } from "../helpers/sockets.ts";
+
+useSockets();
+
+const ORIGIN = "http://example.com";
+const fromOwnPage = (request: Request) => {
+  request.headers.set("Origin", ORIGIN);
+  return exports.default.fetch(request);
+};
+
+it("keeps the socket through an eviction", async () => {
+  const socket = await openSocket(`${ORIGIN}/rooms/evict/socket`, fromOwnPage);
+  socket.send({ type: "hello" });
+  expect(await socket.next()).toEqual({ type: "hello" });
+  await evictDurableObject(env.ROOM.getByName("evict"));
+  socket.send({ type: "again" });
+  expect(await socket.next()).toEqual({ type: "again" });
+});
+
+it("deletes the storage when the alarm runs", async () => {
+  const stub = env.ROOM.getByName("expire");
+  await runInDurableObject(stub, async (_room, state) => {
+    await state.storage.put("started", true);
+    await state.storage.setAlarm(Date.now() + 60_000);
+  });
+  expect(await runDurableObjectAlarm(stub)).toBe(true);
+  expect(await runInDurableObject(stub, (_room, state) => state.storage.get("started"))).toBe(
+    undefined,
+  );
+});
+```
+
+With `ctx.exports`, a test reaches the class through `exports.Room` from `cloudflare:workers`
+instead of `env.ROOM`.
+
 <!-- @starter:mcp -->
 
 ## Test MCP tools

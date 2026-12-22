@@ -14,6 +14,9 @@ Each document has one audience. Put information in the first place that fits.
 | `docs/`       | Anyone who needs the reasoning behind a part of the system                     | One file per topic, such as conventions, deployment, or testing.                                                                                                                                                                    |
 | Code comments | The next person who reads that file                                            | What the file owns, and why a piece of code is written the way it is.                                                                                                                                                               |
 
+A topic that's too large for one file keeps a hub, such as `docs/realtime.md`, with its other
+pages in a folder of the same name beside it, and other files link only to the hub.
+
 Leave out anything that a reader can discover from the code in a few seconds, such as a file
 listing or a description of a function signature. Duplicated facts drift apart over time.
 

@@ -46,7 +46,9 @@ does for its users and say "yes, that's it".
 | Engineering | Everything else: storage, structure, libraries, and the names in the code                          | You decide, and write the reason in the plan. Never ask the person to choose one. |
 
 An engineering choice stays yours even when no option is clearly best. A resource in an account
-that the project already uses, such as a KV namespace or a D1 database, is engineering.
+that the project already uses, such as a KV namespace or a D1 database, is engineering. When more
+than one person must see a change without reloading, read [realtime.md](realtime.md) before you
+choose where data is kept.
 
 **Cover the product ground.** A request names the main thing and leaves the rest open. For what
 you're about to build, find out:

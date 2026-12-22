@@ -139,7 +139,9 @@ These follow from the interview. Decide them yourself, and never ask the person 
 
 - **Where data is kept.** Use KV storage for per-user settings and simple lookups. Setup creates
   it when the project has an MCP endpoint. Use a D1 database when the project keeps records that
-  it filters, relates, or totals, such as requests that it lists by status.
+  it filters, relates, or totals, such as requests that it lists by status. When more than one
+  person must see a change without reloading, or one thing coordinates many connections, the
+  project needs a Durable Object. Setup creates nothing for it, and the first build adds it.
 - **Which parts the project keeps,** from how people use it.
 - **The wording** of the brief and the description.
 - **The license.** It's `none` unless the person said that the code is open source. If they said
@@ -254,7 +256,9 @@ changes.
    each decision that the person made, in their words where you can, each default that you
    chose, and each open point. The
    brief is short, and this file holds the rest, so that the build after setup doesn't depend on
-   what this session remembers. Git ignores `.plans/`, so the file isn't a change to the project.
+   what this session remembers. When the project needs a Durable Object, say so in the notes, and
+   name `docs/realtime.md`, which the first build reads before it plans. Git ignores `.plans/`, so
+   the file isn't a change to the project.
 
 7. Start the loop. The script reads the project name and the owner from the `origin` remote of
    the clone, so it never asks for them again.

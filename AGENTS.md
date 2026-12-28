@@ -57,7 +57,7 @@ names, with what the project already has.
 ```sh
 pnpm install                         # also runs pnpm typegen
 pnpm dev                             # http://localhost:5173, secrets from .dev.vars
-pnpm verify                          # format, lint, typecheck, tests, build, deploy dry run
+pnpm verify                          # peers, format, lint, typecheck, tests, build, dry run
 pnpm test:watch                      # tests in watch mode
 pnpm test:coverage                   # istanbul coverage report in coverage/
 pnpm test test/http/healthz.test.ts  # one test file

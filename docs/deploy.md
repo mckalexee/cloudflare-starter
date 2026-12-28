@@ -297,6 +297,14 @@ doesn't install the app, because the project works without it. Once the app is b
 from <https://github.com/apps/renovate> on the repository, unless your installation covers every
 repository of the account already. It's free for public and private repositories.
 
+Once CI passes, Renovate merges minor and patch updates and lock file maintenance on its own. Major
+updates wait for you, and so do minor updates of most 0.x packages. To review every update
+yourself, remove the `automerge` settings from `renovate.json5`.
+
+`pnpm verify` starts with `pnpm peers check`, which fails when a package doesn't accept the
+installed version of one of its peer dependencies. If an update fails there, leave its pull request
+open until the other package releases a version that accepts it.
+
 Renovate's three-day wait exists because of pnpm's own minimum release age. pnpm 12 sets
 `minimumReleaseAge` to 1440 minutes (one day) by default, in a non-strict mode that falls back to
 a younger version when no older one matches. A frozen install, as in CI, rejects a lockfile entry

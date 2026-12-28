@@ -1,7 +1,9 @@
 // Renovate configuration. Once a week, Renovate opens one pull request with every minor and patch
-// update and merges it on its own once CI passes. Every other update gets a pull request that a
-// person merges. Renovate pins exact versions. Blocks between `@starter:mcp` or `@starter:web` and
-// `@starter:end` belong to one half, so a project that drops that half can delete them.
+// update and merges it on its own once CI passes. Lock file maintenance and a few named packages
+// merge the same way in pull requests of their own. A major update, or a minor update of any other
+// 0.x package, waits for a person. Renovate pins exact versions. Blocks between `@starter:mcp` or
+// `@starter:web` and `@starter:end` belong to one half, so a project that drops that half can
+// delete them.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   // The recommended preset also turns on the github-actions manager, which moves the action major
@@ -23,6 +25,9 @@
     schedule: ["* * * * 1"],
     // Renovate never puts lock file maintenance in a group, so it stays a second pull request.
     automerge: true,
+    // A lock file refresh has no release date, so Renovate's age check would stay pending forever
+    // and block the merge. pnpm still applies its own minimum age to every package.
+    minimumReleaseAge: null,
   },
   packageRules: [
     {
@@ -70,20 +75,34 @@
     {
       // One pull request for every minor and patch update, merged once CI passes. This rule comes
       // after the named groups to take their minor and patch updates, so those groups now hold
-      // only major and 0.x updates. A 0.x minor can break, so it stays out and waits for a person.
+      // only major and 0.x updates. A 0.x minor can break, so it stays out, and it waits for a
+      // person unless a later rule merges it.
       groupName: "all non-major dependencies",
       groupSlug: "all-minor-patch",
       matchUpdateTypes: ["minor", "patch"],
       matchCurrentVersion: "!/^0/",
       automerge: true,
     },
+    {
+      // `pnpm verify` runs these development tools, so a 0.x minor that breaks something fails CI
+      // and doesn't merge.
+      matchPackageNames: ["oxfmt", "@msw/cloudflare"],
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
+    },
     // @starter:mcp
     {
-      // `agents` requires an exact version of the MCP SDK, so the two move together and a person
-      // reviews every update. This rule comes last to keep them out of the combined pull request.
+      // `agents` limits which versions of the MCP SDK it accepts, so the two move together. This
+      // rule comes after the combined group to keep them out of that pull request.
       groupName: "mcp",
       matchPackageNames: ["agents", "@modelcontextprotocol/**"],
-      automerge: false,
+    },
+    {
+      // The tests call the tools through the real MCP handler, and `pnpm peers check` fails when
+      // `agents` doesn't accept the SDK version, so a minor update merges once CI passes.
+      matchPackageNames: ["agents", "@modelcontextprotocol/**"],
+      matchUpdateTypes: ["minor", "patch"],
+      automerge: true,
     },
     // @starter:end
   ],

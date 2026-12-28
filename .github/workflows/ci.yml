@@ -1,7 +1,7 @@
 # Checks every pull request, and runs again as the first job of deploy.yml.
 #
-# - `verify` runs `pnpm verify`, the definition of done: format, lint, typecheck, tests, build,
-#   and a deploy dry run.
+# - `verify` runs `pnpm verify`, the definition of done: peer dependencies, format, lint,
+#   typecheck, tests, build, and a deploy dry run.
 # - `setup` tests the setup planner, then runs `scripts/setup.ts` from a fixture for each project
 #   scenario: the local steps, `pnpm dev`, `finish`, and a search for mentions of what the
 #   scenario dropped, so a stale prune list fails here instead of in a new project. It runs only

@@ -21,7 +21,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "check:deploy": "pnpm build && wrangler deploy --dry-run",
-    "verify": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:deploy",
+    "verify": "pnpm peers check && pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test && pnpm check:deploy",
     "deploy": "pnpm build && wrangler deploy",
     "tail": "wrangler tail"
   },
